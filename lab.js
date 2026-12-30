@@ -6,7 +6,7 @@ import {span} from './schedule.js'
 export function simulate({seed=2,days=30,plan,times,guide=false}={}) {
   if(!Number.isInteger(days) || days<1 || days>365)throw RangeError('1–365 дней')
   const s=create(seed,{plan,times})
-  let minutes=0,missed=0,debtDays=0,trained=0,interruptions=0,matched=0,spent=0,initiatives=0
+  let stress=0,pleasure=0,wishesMet=0,minutes=0,missed=0,debtDays=0,trained=0,interruptions=0,matched=0,spent=0,initiatives=0
   for(let i=0;i<days;i++){
     if(i)tomorrow(s)
     while(!s.done) {
@@ -14,6 +14,9 @@ export function simulate({seed=2,days=30,plan,times,guide=false}={}) {
       tick(s,span(s))
     }
     const h=s.history[0]
+    stress+=h.mind.stress
+    pleasure+=h.mind.pleasure
+    wishesMet+=Number(h.mind.satisfied)
     const next=previewNight(s)
     minutes+=next.night
     missed+=h.nutrition.missed
@@ -24,5 +27,5 @@ export function simulate({seed=2,days=30,plan,times,guide=false}={}) {
     initiatives+=s.log.filter(r=>r.reason==='initiative').length
     spent+=s.opening.will-s.will
   }
-  return {sleep:Math.round(minutes/days),missed,debtDays,weight:s.vitals.grams,trained,interruptions,matched,spent,initiatives,net:s.money-15000,body:s.body,skill:s.skill}
+  return {stress:Math.round(stress/days),pleasure:Math.round(pleasure/days),wishesMet,burnout:s.mind.burnout,sleep:Math.round(minutes/days),missed,debtDays,weight:s.vitals.grams,trained,interruptions,matched,spent,initiatives,net:s.money-15000,body:s.body,skill:s.skill}
 }

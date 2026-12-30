@@ -1,3 +1,4 @@
+import {motives,strainOf} from './psyche.js'
 import {bodyBias,drag} from './physiology.js'
 // All randomness lives in the state. The UI and the lab never roll dice.
 export function roll(s,n){
@@ -40,10 +41,11 @@ export function choose(s,keys) {
     if(low && ['scroll','chat','order','stall'].includes(key)) state+=17
     if(s.money<2000 && ['work','snack'].includes(key)) state+=27
     if(key==='order' && s.money<2000) state-=40
+    const mind=motives(s.mind,key,s.day)
     const physical=bodyBias(s.vitals,key)
     const impulse=roll(s,31)-15
     return {key,habit,plan,chain,desire,strain,state,impulse,
-      physical,score:physical+habit+plan+state+impulse+chain+desire-strain}
+      physical,mind,score:mind.total+physical+habit+plan+state+impulse+chain+desire-strain}
   }).sort((a,b)=>b.score-a.score)
   const best=s.ranking[0]
   s.auto=s.current=best.key
@@ -57,7 +59,7 @@ export function choose(s,keys) {
 }
 export function quality(s,k) {
   if(!['work','slow','sport','study','tidy'].includes(k))return 1
-  const score=s.energy*.5+s.mood*.2+s.habits[k]*.3+s.effortRoll-4*s.changes-drag(s.vitals,k)
+  const score=s.energy*.5+s.mood*.2+s.habits[k]*.3+s.effortRoll-4*s.changes-strainOf(s.mind)-drag(s.vitals,k)
   return score<35?.65:score>=68?1.2:1
 }
 export const effortName = q=>q<1?'Вполсилы':q>1?'С отдачей':'В обычном темпе'
@@ -66,7 +68,7 @@ export function loseFocus(s) {
   const from=s.current
   const to=({work:'slow',slow:'stall',sport:'scroll',study:'scroll',book:'scroll',tidy:'rest'})[from]
   if(!to)return
-  const risk=Math.min(85,16+Math.floor((100-s.habits[from])/5)+(s.energy<40?26:0)+s.changes*5+drag(s.vitals,from))
+  const risk=Math.max(5,Math.min(85,16+strainOf(s.mind)+Math.floor((100-s.habits[from])/5)+(s.energy<40?26:0)+s.changes*5+drag(s.vitals,from)))
   if(s.focusRoll>=risk)return
   s.drift={from,to,risk}
   s.current=to

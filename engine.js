@@ -1,3 +1,4 @@
+import {newMind,settleMind,closeMind,wakeMind,dailyPenalty,enjoyment} from './psyche.js'
 import {newVitals,settleStage,settleWeight,nightForecast,afterNight} from './physiology.js'
 import {baseline,span,minutesIn} from './schedule.js'
 import {choose,quality,loseFocus,pauseReason} from './behavior.js'
@@ -41,7 +42,7 @@ export const clamp = x => Math.min(100,Math.max(0,x))
 export const cap = s => Math.min(30, 12+Math.floor(s.practice/2))
 export function create(seed=2,{plan,times}={}) {
   const s = {
-    vitals:newVitals(), nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
+    mind:newMind(), vitals:newVitals(), nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
     will:12, practice:0, skill:0, body:55, rent:800,
     habits:Object.fromEntries(Object.entries(activities).map(([k,a])=>[k,a[6]])),
     plan:['wake','cook','book','work','cook','work','sport','cook','study','chat','sleep'],
@@ -54,6 +55,7 @@ export function create(seed=2,{plan,times}={}) {
 }
 function startDay(s) {
   s.times=[...s.nextTimes]
+  s.reminder=null
   s.changes=0
   s.inspired=false
   s.opening = {money:s.money, body:s.body, mood:s.mood, skill:s.skill, will:s.will}
@@ -97,7 +99,7 @@ export function effects(s,key,fraction=1) {
   const scale=['work','slow','stall'].includes(key)?minutesIn(s)/240:
     key==='nap'||key==='sleep'?Math.min(1.5,minutesIn(s)/30):1
   return {energy:Math.round(energy*fraction*scale*(q>1?1.15:1)),
-    mood:Math.round(mood*fraction*(mood>0?q:1)),
+    mood:Math.round(enjoyment(s.mind,key,mood)*fraction*(mood>0?q:1)),
     money:Math.round((cash+(key==='work'?Math.min(500,s.skill*25):0))*fraction*q*scale)}
 }
 export function gains(s,key) {
@@ -122,14 +124,29 @@ export function tick(s,ms,mode="") {
         loseFocus(s)
         if(!s.drift)continue
       } else finish(s)
+      if(!s.done && s.elapsed===0 && s.reminder===s.i){
+        s.reminder=null
+        if(!s.mind.satisfied)return 'Время для желания'
+      }
       const reason=pauseReason(s,mode)
       if(reason)return reason
     }
   }
 }
+function feelings(s,p,chunks,duration,changed,q){
+  return settleMind(p,{day:s.day,index:s.i,minutes:minutesIn(s),chunks,duration,changed,q,drift:s.drift,lowEnergy:s.energy<35})
+}
+// Preview a full stage without touching the real memory or RNG.
+export function previewAction(s,k){
+  const p=structuredClone(s.mind)
+  const d=effects(s,k)
+  const emotion=feelings(s,p,[[k,1]],1,k!==(s.drift?.to??s.auto),quality(s,k))
+  return {...d,mood:clamp(s.mood+d.mood+emotion.mood)-s.mood,stress:emotion.stress}
+}
 function finish(s) {
   const duration=span(s)
-  const chunks=Object.entries(s.parts).sort((a,b)=>b[1]-a[1])
+  const bonus=k=>!s.mind.satisfied && k===s.mind.wish?1:0
+  const chunks=Object.entries(s.parts).sort((a,b)=>b[1]-a[1]||bonus(b[0])-bonus(a[0]))
   const key=chunks[0][0]
   const delta={money:0,mood:0,energy:0}
   for(const [k,ms] of chunks) {
@@ -138,13 +155,17 @@ function finish(s) {
   }
   const q=quality(s,key)
   const growth=gains(s,key)
-  const stage=recordStage(s.vitals,s.day,s.i,minutesIn(s),chunks,duration,quality(s,'sport'))
+  const sustained=chunks[0][1]>=duration/2
+  const changed=sustained && s.directed[key]>=duration/2
+  const sportQuality=quality(s,'sport')
+  const emotion=feelings(s,s.mind,chunks,duration,changed,q)
+  if(emotion.fulfilled)s.reminder=null
+  delta.mood+=emotion.mood
+  const stage=recordStage(s.vitals,s.day,s.i,minutesIn(s),chunks,duration,sportQuality)
   s.money+=delta.money
   s.mood=clamp(s.mood+delta.mood)
   s.energy=clamp(s.energy+delta.energy)
   // Only a sustained action trains a habit.
-  const sustained=chunks[0][1]>=duration/2
-  const changed=sustained && s.directed[key]>=duration/2
   if(sustained) {
     s.habits[key]=Math.min(95,s.habits[key]+(q<1?2:q>1?6:4))
     if(key!==s.auto) s.habits[s.auto]=Math.max(5,s.habits[s.auto]-3)
@@ -152,7 +173,7 @@ function finish(s) {
     if(key==='sport') s.body=clamp(s.body+growth)
   }
   if(changed)s.changes++
-  s.log.push({stage,key,auto:s.auto,intent:s.intent,chunks,delta,duration,q,sustained,
+  s.log.push({emotion,stage,key,auto:s.auto,intent:s.intent,chunks,delta,duration,q,sustained,
     reason:s.reason,drift:s.drift,changed:!!changed})
   if(s.i<slots.length-1) {
     s.i++
@@ -168,7 +189,8 @@ function finish(s) {
   if(practiced) s.practice++
   s.streak=trained?s.streak+1:0
   if(!s.goalDay && s.streak>=3 && s.money>=20000) s.goalDay=s.day
-  s.history.unshift({nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
+  const mind=closeMind(s.mind,s.vitals.debt,s.money<0)
+  s.history.unshift({mind,nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
     count:s.log.filter(r=>r.key===r.intent && r.sustained).length})
   s.history.length=Math.min(14,s.history.length)
 }
@@ -180,8 +202,9 @@ export function tomorrow(s) {
   s.done=false
   s.vitals=afterNight(s.vitals,forecast)
   s.energy=forecast.morning
-  s.mood=clamp(Math.round(s.mood*.85+9))
-  s.will=Math.max(6,cap(s)-(s.energy<45?3:0)-(s.mood<35?2:0)-Math.min(3,Math.floor(s.vitals.debt/60)))
+  wakeMind(s.mind,s.day,s.vitals.debt)
+  s.mood=clamp(Math.round(s.mood*.54+22-s.mind.burnout*.09))
+  s.will=Math.max(6,cap(s)-dailyPenalty(s.mind)-(s.energy<45?3:0)-(s.mood<35?2:0)-Math.min(3,Math.floor(s.vitals.debt/60)))
   startDay(s)
 }
 
@@ -195,6 +218,11 @@ function recordStage(v,day,index,minutes,chunks,duration,effort){
 // from today's log. Earlier days have no food records.
 export function upgradeSave(saved){
   const s=structuredClone(saved)
+  if(!s.mind){
+    s.mind=newMind()
+    s.reminder=null
+    s.mind.satisfied=s.log.some(r=>r.key===s.mind.wish && r.sustained)
+  }
   if(s.vitals)return s
   s.vitals=newVitals()
   for(const [i,row] of s.log.entries()){
@@ -202,4 +230,13 @@ export function upgradeSave(saved){
   }
   if(s.done)s.history[0].nutrition=settleWeight(s.vitals)
   return s
+}
+
+export function wishSlot(s){
+  if(s.done||s.mind.satisfied)return -1
+  return slots.findIndex((slot,i)=>i>s.i&&slot[2].includes(s.mind.wish))
+}
+export function toggleReminder(s){
+  const i=wishSlot(s)
+  s.reminder=s.reminder===i||i<0?null:i
 }

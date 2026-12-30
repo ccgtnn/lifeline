@@ -111,3 +111,18 @@ td:not(:first-child){white-space:nowrap}
 #close{position:sticky;bottom:0;box-shadow:0 5px 0 8px var(--bg)}
 dialog{scroll-padding-bottom:75px}
 @media(max-width:370px){td,th{font-size:12px}}
+.wishTag{position:absolute;top:12px;left:14px;display:flex;align-items:center;gap:9px;padding:7px 12px;background:#0e1b20db;border:1px solid #daeaff36;border-radius:14px;text-align:left;font-weight:600;line-height:1.3;font-size:13px;backdrop-filter:blur(6px)}
+.wishTag small{display:block;font-size:11px;color:#e2cfed;font-weight:500}
+.wishTag svg,.option b svg{width:17px;color:#e1b6fc}
+.option b svg{margin-left:8px;vertical-align:middle}
+.wishBox,.mindLink{background:#242c3a;border:1px solid #394456;padding:13px;border-radius:14px;margin:12px 0}
+.wishBox .note{margin:5px 0}
+.wishBox>small,.mindLink b{color:#e2c9ff}
+.wishBox p{margin-bottom:6px}
+.wishBox .wide:disabled{background:#344046;color:var(--muted)}
+.mindLink{display:grid;gap:6px;width:100%;text-align:left;font-size:14px}
+.mindLink small{font-size:12px}
+.mindMeter{display:grid;grid-template-columns:44% 1fr 35px;gap:5px;align-items:center;font-size:14px;padding:6px 0}
+.mindMeter .track{height:6px;border-radius:6px}
+.mindMeter b{text-align:right}
+@media(max-height:680px){.wishTag{top:5px;left:9px;gap:6px;font-size:12px;padding:4px 8px}}
