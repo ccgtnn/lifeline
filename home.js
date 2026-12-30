@@ -25,8 +25,8 @@ export function activeItems(h){
 export function homeSnapshot(h){
   return {clean:h.clean,items:activeItems(h)}
 }
-export function comfort(h){
-  return Math.round(h.clean*.45+10+5*activeItems(h).length)
+export function comfort(h,flat){
+  return Math.min(100,Math.round(h.clean*.45+10+5*activeItems(h).length+(flat?.cozy||0)))
 }
 export function offer(s,id){
   if(!Object.hasOwn(goods,id))return null
@@ -88,16 +88,16 @@ export function useHome(h,place,{chunks,duration,minutes,effort}){
   h.clean=Math.max(0,Math.min(100,Math.round(before+change)))
   return h.clean-before
 }
-export function closeHome(h){
+export function closeHome(h,flat){
   const robot=h.owned.vacuum>0
   h.clean=Math.max(0,Math.min(100,h.clean-5+(robot?10:0)))
   if(robot)wear(h,'vacuum',2)
-  const cozy=comfort(h)
-  const stress=h.clean<25?7:cozy>=60?-4:0
+  const cozy=comfort(h,flat)
+  const stress=(h.clean<25?7:cozy>=60?-4:0)+(flat?.stress||0)
   const mood=h.clean<25?-4:cozy>=60?3:0
   return {clean:h.clean,comfort:cozy,stress,mood,robot,
     spent:h.receipts.reduce((n,r)=>n+r.amount,0),receipts:[...h.receipts]}
 }
-export function bedding(h){
-  return {quality:h.owned.curtains?6:0,energy:h.owned.mattress?7:0,recovery:h.owned.mattress?10:0}
+export function bedding(h,flat){
+  return {quality:(h.owned.curtains?6:0)+(flat?.sleep||0),energy:h.owned.mattress?7:0,recovery:h.owned.mattress?10:0}
 }

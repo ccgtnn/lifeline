@@ -34,18 +34,18 @@ export function marketReceipts(s){
   return s.market.receipts.map(r=>entry((r.automatic?'Автозакупка':'Продукты')+' · '+baskets[r.id].portions+' порц.','−'+priceText(r.price))).join('')
 }
 export function expenseRows(f){
-  return [['Еда без запаса',f.food],['Продукты в запас',f.baskets],['Досуг',f.fun],['Проезд',f.travel],['Дом и ремонт',f.home],['Аренда',f.rent],['Связь и интернет',f.phone]]
+  return (f.sale?entry('Продажа квартиры',signedCash(f.sale)):'')+[['Еда без запаса',f.food],['Продукты в запас',f.baskets],['Досуг',f.fun],['Проезд',f.travel],['Дом и ремонт',f.home],['Переезд',f.move],['Покупка квартиры',f.purchase],[f.owned?'Содержание жилья':'Аренда',f.rent],['Связь и интернет',f.phone]]
     .filter(([,n])=>n).map(([title,n])=>entry(title,'−'+priceText(n))).join('')
 }
 function moneyHistory(s){
   const days=s.history.filter(h=>h.finance).slice(0,7).reverse()
   if(!days.length)return '<p class="note">Сравнение доходов и расходов появится после первого дня.</p>'
-  const top=Math.max(1,...days.flatMap(h=>[h.finance.pay,h.finance.cost]))
+  const top=Math.max(1,...days.flatMap(h=>[h.finance.pay+(h.finance.sale||0),h.finance.cost]))
   const net=days.reduce((sum,h)=>sum+h.net,0)
   const bar=n=>'<i style="height:'+Math.round(100*n/top)+'%"></i>'
   return `<div class="line"><h3>Завершено дней · ${days.length}</h3><b>${signedCash(net)}</b></div>
     <div class="box">
-    <div class="bars">${days.map(({day,finance:f})=>`<div><div>${bar(f.pay)}${bar(f.cost)}</div><small>${day}</small></div>`).join('')}</div>
+    <div class="bars">${days.map(({day,finance:f})=>`<div><div>${bar(f.pay+(f.sale||0))}${bar(f.cost)}</div><small>${day}</small></div>`).join('')}</div>
     <div class="sub"><span class="value">● Доход</span><span>День</span><span class="warm">● Расходы</span></div>
     ${days.reverse().map(({day,finance:f})=>`<details><summary>День ${day} · ${signedCash(f.net)}</summary>${entry('Заработано',priceText(f.pay))}${expenseRows(f)}</details>`).join('')}</div>`
 }
@@ -87,9 +87,9 @@ export function budgetPage(s){
     <section class="position">
       <div class="line"><small>На счету</small><small>За сегодня · ${signedCash(f.net)}</small></div>
       <h2>${priceText(s.money)}</h2>
-      <div class="sub"><span>Заработано · ${priceText(f.pay)}</span><span>Траты · ${priceText(f.cost)}</span></div>
+      <div class="sub"><span>Поступления · ${priceText(f.pay+f.sale)}</span><span>Траты · ${priceText(f.cost)}</span></div>
       <details><summary>Выписка за день</summary>${entry('Было утром',priceText(s.opening.money))}${entry('Заработано',priceText(f.pay))}${expenseRows(f)}${entry('На счету',priceText(s.money))}</details>
-      <small>${s.done?'Счета оплачены':('Вечером −'+priceText(reserved(s))+' · аренда'+(bills(s.day)?' и связь':'')+'<br>После счетов останется <b class="'+(s.money<reserved(s)?'warm':'')+'">'+priceText(s.money-reserved(s))+'</b>')}</small>
+      <small>${s.done?'Счета оплачены':('Вечером −'+priceText(reserved(s))+(s.housing.owned?' · содержание':' · аренда')+(bills(s.day)?' и связь':'')+'<br>После счетов останется <b class="'+(s.money<reserved(s)?'warm':'')+'">'+priceText(s.money-reserved(s))+'</b>')}</small>
       ${next!==s.day?'<small>День '+next+' · связь и интернет 350 ₽</small>':''}
     </section>
     ${foodShop(s)}${leisure(s)}${moneyHistory(s)}

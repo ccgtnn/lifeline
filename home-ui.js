@@ -1,3 +1,5 @@
+import {addressLink} from './housing-ui.js'
+import {fxHome} from './housing.js'
 import {reserved} from './economy.js'
 import {goods,zones,activeItems,comfort,offer} from './home.js'
 import {nextCleaning} from './engine.js'
@@ -39,11 +41,11 @@ export function homeView(s,room){
     return `<button class="pin ${r}" data-room="${r}" aria-pressed="${r===room}"><span>${shortNames[r]}${damaged?' !':count?' · '+count:''}</span></button>`
   }).join('')
   return `<div class="pad"><div class="line"><h2>Квартира Миши</h2><button class="link" data-act="care">Как ухаживать?</button></div>
-    <div class="sub">Съёмная однушка <span>${priceLabel(s.rent)} в день</span></div></div>
+    ${addressLink(s)}</div>
     <div class="flat">${pins}</div>
     <div class="pad"><div class="houseBar">
     <div><small>Чистота</small><b class="${h.clean<25?'warm':''}">${h.clean}%</b></div>
-    <div><small>Уют</small><b>${comfort(h)}%</b></div>
+    <div><small>Уют</small><b>${comfort(h,fxHome(s))}%</b></div>
     ${i>=0?`<button data-act="clean" class="clean">${h.cleanAt===i?'Отменить':'Уборка в'} ${stamp(s.times[i])}</button>`:'<small>Уборка завтра</small>'}</div>
     ${h.cleanAt!=null?'<p class="note">Уборка в плане только на сегодня. Миша может отвлечься.</p>':''}
     ${s.done?'<p class="note">День завершён. Покупки и перестановка доступны с утра.</p>':''}

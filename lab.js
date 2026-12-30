@@ -1,3 +1,4 @@
+import {dailyCost} from './housing.js'
 import {socialMorning,nextCaller} from './social.js'
 import {openMarket} from './economy.js'
 import {homeSnapshot} from './home.js'
@@ -6,9 +7,14 @@ import {create,intervene,tick,tomorrow} from './engine.js'
 import {span} from './schedule.js'
 
 // Scenario inputs are copied. No access to the live state, timers or storage.
-export function simulate({seed=2,days=30,plan,times,home,career,market,city,social,guide=false}={}) {
+export function simulate({seed=2,days=30,plan,times,home,career,market,city,social,housing,guide=false}={}) {
   if(!Number.isInteger(days) || days<1 || days>365)throw RangeError('1–365 дней')
   const s=create(seed,{plan,times})
+  if(housing){
+    s.housing.id=housing.id
+    s.housing.owned=housing.owned
+    s.rent=dailyCost(s.housing)
+  }
   if(social){
     s.social.lonely=social.lonely
     s.social.friends=structuredClone(social.friends)
@@ -72,5 +78,5 @@ export function simulate({seed=2,days=30,plan,times,home,career,market,city,soci
     initiatives+=s.log.filter(r=>r.reason==='initiative').length
     spent+=s.opening.will-s.will
   }
-  return {meetings,calls,lonely:Math.round(loneliness/days),visits,travel,food,fun,expenses,pay,promotions,job:s.career.job,rank:s.career.rank,clean:Math.round(clean/days),chores,stress:Math.round(stress/days),pleasure:Math.round(pleasure/days),wishesMet,burnout:s.mind.burnout,sleep:Math.round(minutes/days),missed,debtDays,weight:s.vitals.grams,trained,interruptions,matched,spent,initiatives,net:s.money-15000,body:s.body,skill:s.skill}
+  return {housingCost:s.rent*days,meetings,calls,lonely:Math.round(loneliness/days),visits,travel,food,fun,expenses,pay,promotions,job:s.career.job,rank:s.career.rank,clean:Math.round(clean/days),chores,stress:Math.round(stress/days),pleasure:Math.round(pleasure/days),wishesMet,burnout:s.mind.burnout,sleep:Math.round(minutes/days),missed,debtDays,weight:s.vitals.grams,trained,interruptions,matched,spent,initiatives,net:s.money-15000,body:s.body,skill:s.skill}
 }

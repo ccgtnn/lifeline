@@ -1,3 +1,4 @@
+import {newHousing,moveMorning,fxHome} from './housing.js'
 import {newSocial,considerInvite,socialMorning,socialStage,socialNight,nextCaller} from './social.js'
 import {newCity,routeFor,eveningStart,canLeave,depart,outing,finishVisit,remainingEvening} from './city.js'
 import {newMarket,openMarket,groceryCost,planTreat,todaysTreat,treatChoice,settleTreat,statement,bills} from './economy.js'
@@ -48,7 +49,7 @@ export const clamp = x => Math.min(100,Math.max(0,x))
 export const cap = s => Math.min(30, 12+Math.floor(s.practice/2))
 export function create(seed=2,{plan,times}={}) {
   const s = {
-    social:newSocial(), city:newCity(), market:newMarket(), career:newCareer(), home:newHome(), mind:newMind(), vitals:newVitals(), nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
+    housing:newHousing(), social:newSocial(), city:newCity(), market:newMarket(), career:newCareer(), home:newHome(), mind:newMind(), vitals:newVitals(), nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
     will:12, practice:0, skill:0, body:55, rent:800,
     habits:Object.fromEntries(Object.entries(activities).map(([k,a])=>[k,a[6]])),
     plan:['wake','cook','book','work','cook','work','sport','cook','study','chat','sleep'],
@@ -69,6 +70,7 @@ function startDay(s) {
   s.inspired=false
   s.opening = {money:s.money, body:s.body, mood:s.mood, skill:s.skill, will:s.will}
   s.log=[]
+  moveMorning(s)
   openMarket(s)
   socialMorning(s)
   begin(s)
@@ -251,7 +253,7 @@ function finish(s) {
   if(practiced) s.practice++
   s.streak=trained?s.streak+1:0
   if(!s.goalDay && s.streak>=3 && s.money>=20000) s.goalDay=s.day
-  const home=closeHome(s.home)
+  const home=closeHome(s.home,fxHome(s))
   s.mood=clamp(s.mood+home.mood)
   s.mind.stress=clamp(s.mind.stress+home.stress)
   const social=socialNight(s)
@@ -260,7 +262,7 @@ function finish(s) {
     pay:s.log.reduce((n,r)=>n+(isShift(r.key)?r.delta.money:0),0),
     study:s.skill-s.opening.skill,
     practice:s.log.reduce((n,r)=>n+(r.career?.practice||0),0)}
-  s.history.unshift({social,visit:s.log[8].visit||null,finance:statement(s),workday,home,mind,nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
+  s.history.unshift({address:s.housing.id,owned:s.housing.owned,social,visit:s.log[8].visit||null,finance:statement(s),workday,home,mind,nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
     count:s.log.filter(r=>r.key===r.intent && r.sustained).length})
   s.history.length=Math.min(14,s.history.length)
 }
@@ -280,7 +282,7 @@ export function tomorrow(s) {
 }
 
 export function previewNight(s){
-  return nightForecast(s.vitals,s.times.at(-1),s.nextTimes[0],s.energy,bedding(s.home))
+  return nightForecast(s.vitals,s.times.at(-1),s.nextTimes[0],s.energy,bedding(s.home,fxHome(s)))
 }
 function recordStage(v,day,index,minutes,chunks,duration,effort){
   return settleStage(v,{day,index,minutes,shares:chunks.map(([k,t])=>[k,t/duration]),effort})
@@ -289,6 +291,7 @@ function recordStage(v,day,index,minutes,chunks,duration,effort){
 // from today's log. Earlier days have no food records.
 export function upgradeSave(saved){
   const s=structuredClone(saved)
+  if(!s.housing)s.housing=newHousing()
   if(!s.social){
     s.social=newSocial()
     s.social.friends.alex.last=s.day

@@ -1,3 +1,6 @@
+import {fxHome,moveQuote,bookMove,cancelMove} from './housing.js'
+import {housingPage,moveSheet,moveNotice} from './housing-ui.js'
+let housingBack=4,ownMode=false,pendingMove=null
 import {friendsPage,socialLink,socialRecap,contactLabel} from './social-ui.js'
 import {people,available,answerInvite,preferCall} from './social.js'
 let friendsPrevious=0
@@ -40,12 +43,12 @@ const rub=n=>n.toLocaleString('ru-RU')+' ₽'
 const sign=n=>n>0?'+'+n:String(n)
 const row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`
 const tabs=[['sun','Сегодня'],['plan','План'],['user','Герой'],['log','Журнал'],['house','Дом']]
-const key='lifeline-0.9'
+const key='lifeline-0.10'
 const modes=[['','Выкл.'],['drift','Отвлечения'],['plan','Все отклонения']]
 let stopped=''
 let s=create(), tab=0, playing=false, speed=1, resume=false
 try {
-  const data=JSON.parse(localStorage.getItem(key)??localStorage.getItem("lifeline-0.8")??localStorage.getItem("lifeline-0.7")??localStorage.getItem("lifeline-0.6")??localStorage.getItem("lifeline-0.5")??localStorage.getItem("lifeline-0.4")??localStorage.getItem("lifeline-0.3")??localStorage.getItem("lifeline-0.2"))
+  const data=JSON.parse(localStorage.getItem(key)??localStorage.getItem("lifeline-0.9")??localStorage.getItem("lifeline-0.8")??localStorage.getItem("lifeline-0.7")??localStorage.getItem("lifeline-0.6")??localStorage.getItem("lifeline-0.5")??localStorage.getItem("lifeline-0.4")??localStorage.getItem("lifeline-0.3")??localStorage.getItem("lifeline-0.2"))
   if(data && data.plan?.length===slots.length && data.ranking) s=upgradeSave(data)
 } catch { $('#warning').hidden=false }
 function save(){
@@ -247,6 +250,7 @@ function dayView(){
     <div class="line"><button class="feeling" data-act="health"><b>Миша</b> <span>${physicalNote()} ›</span></button><button class="link" data-act="why">${icon('info')}Почему так?</button></div>
     ${stopped?'<div class="alert">Автопауза · '+stopped+'</div>':''}
     <p class="quote">${why?'<small>'+why+'</small>':''}«${thought()}»</p>
+    ${s.i===0?moveNotice(s):''}
     ${s.home.clean<25?'<button class="link warm" data-tab="4">Дома беспорядок · '+s.home.clean+'% чистоты →</button>':''}
     ${isShift(s.current)||s.current==='study'?`<button class="jobHint" data-act="career">${s.current==='study'?'Курс · '+professions[s.course].course:jobTitle(s.career)} ›</button>`:''}
     ${treatPanel(s)}
@@ -313,13 +317,13 @@ function plan(){
     <p class="note">План сохраняется автоматически и повторяется каждый день. Текущий выбор меняется на экране «Сегодня».</p></div>`
 }
 function lab(){
-  const config={days:30,plan:s.plan,times:s.nextTimes,home:s.home,career:s.career,market:s.market,city:s.city,social:s.social}
+  const config={days:30,plan:s.plan,times:s.nextTimes,home:s.home,career:s.career,market:s.market,city:s.city,social:s.social,housing:s.housing}
   const a=simulate(config),b=simulate({...config,guide:true})
   for(const result of [a,b]){result.weight=weight(result.weight);result.sleep=hours(result.sleep);result.position=professions[result.job].title+' · '+(result.rank+1)}
   const line=(label,k)=>`<tr><td>${label}</td><td>${a[k]}</td><td>${b[k]}</td></tr>`
   return `<h2>Лаборатория · 30 дней</h2><p>Два Миши с одинакового старта пробуют твой план. Первый живёт сам. Второго направляем в начале каждого этапа, пока хватает ✧.</p>
     <table><tr><th>За месяц</th><th>Сам</th><th>С игроком</th></tr>
-    ${line('Заработано, ₽','pay')}${line('Траты, ₽','expenses')}${line('Из них на еду, ₽','food')}${line('На досуг, ₽','fun')}${line('Встречи','meetings')}${line('Звонки','calls')}${line('Одиночество в среднем','lonely')}${line('Выходов в город','visits')}${line('Проезд, ₽','travel')}${line('Повышений','promotions')}<tr><td>Профессия и ступень</td><td class="labJob">${a.position}</td><td class="labJob">${b.position}</td></tr>
+    ${line('Заработано, ₽','pay')}${line('Траты, ₽','expenses')}${line('Жильё, ₽','housingCost')}${line('Из них на еду, ₽','food')}${line('На досуг, ₽','fun')}${line('Встречи','meetings')}${line('Звонки','calls')}${line('Одиночество в среднем','lonely')}${line('Выходов в город','visits')}${line('Проезд, ₽','travel')}${line('Повышений','promotions')}<tr><td>Профессия и ступень</td><td class="labJob">${a.position}</td><td class="labJob">${b.position}</td></tr>
     ${line('По плану из 330','matched')}${line('С тренировкой, дней','trained')}${line('Отвлечения','interruptions')}${line('Свои идеи','initiatives')}${line('Расход ✧','spent')}${line('Доход за вычетом трат, ₽','net')}${line('Форма в конце','body')}${line('Баллы курсов в конце','skill')}
     ${line('Желаний исполнено','wishesMet')}${line('Стресс в среднем','stress')}${line('Удовольствие в среднем','pleasure')}${line('Выгорание в конце','burnout')}
     ${line('Сон за ночь в среднем','sleep')}${line('Дней с недосыпом','debtDays')}${line('Пропущено приёмов пищи','missed')}${line('Итоговый вес','weight')}${line('Средняя чистота, %','clean')}${line('Уборок','chores')}</table>
@@ -327,7 +331,7 @@ function lab(){
 }
 function profile(){
   return `<div class="pad"><h1>Миша, 25 лет</h1>
-    <p class="muted">Екатеринбург · Съёмная однушка · ${professions[s.career.job].title}</p>${stats()}
+    <p class="muted">Екатеринбург · ${fxHome(s).district} · ${professions[s.career.job].title}</p>${stats()}
     <button class="summaryFood" data-act="friends">Общение <span>Одиночество · ${s.social.lonely}/100 ›</span></button>
     <button class="summaryFood" data-act="city">Город <span>${Object.keys(s.city.visits).length} из 4 мест ›</span></button>
     ${careerLink(s.career)}
@@ -336,7 +340,7 @@ function profile(){
     <button class="mindLink" data-act="mind"><b>Что на душе ›</b><span>«${inMind(s.mind)}»</span><small>Стресс ${s.mind.stress} · Мотивация ${s.mind.motivation} · Выгорание ${s.mind.burnout}</small></button>
     <h3>Первая цель</h3><p>${s.goalDay?'Выполнена на '+s.goalDay+'-й день. ':''}Накопить 20 000 ₽ и тренироваться три дня подряд.</p>
     <div class="box">${row('На счету',rub(s.money))}${row('Серия тренировок',s.streak+' из 3')}${row('Физическая форма',s.body+'/100')}${row('Баллы всех курсов',s.skill)}</div>
-    <p class="note">Аренда — ${rub(s.rent)} в день. Связь — 350 ₽ в неделю.</p>
+    <button class="summaryFood" data-act="housing">${s.housing.owned?'Своё жильё':'Аренда'} · ${fxHome(s).district} <span>${rub(s.rent)}/день ›</span></button>
     <button class="wide" data-act="lab">Лаборатория · сравнить 30 дней</button>
     <h3>Привычки</h3><p class="muted">Чем выше число, тем сильнее привычка. Половины этапа хватает, чтобы закрепить главное действие.</p>
     ${Object.keys(s.habits).sort((a,b)=>s.habits[b]-s.habits[a]).map(k=>row(name(k),s.habits[k]+'/100')).join('')}
@@ -351,6 +355,7 @@ function journal(){
     ${walkNote(s)}
     ${s.career.last?`<button class="jobHint" data-act="career">День ${s.career.last.day} · ${jobTitle(s.career.last)} ›</button>`:''}
     <button class="jobHint" data-act="budget">Выписка за день · ${sign(statement(s).net)} ₽ ›</button>
+    ${moveNotice(s)}
     ${s.market.receipts.length?'<div class="box">'+marketReceipts(s)+'</div>':''}
     ${s.home.receipts.length?'<div class="box">'+receipts(s.home.receipts)+'</div>':''}
     ${s.log.map((r,i)=>row(`<time>${stamp(s.times[i])}</time> · ${taskLabel(i)}${(r.contacts||[]).map(n=>'<small class="warm">'+contactLabel(n)+'</small>').join('')}${r.treat?'<small class="warm">'+r.treat.title+(r.treat.price?' · −'+rub(r.treat.price):' · пропустил')+' · '+r.treat.reason+'</small>':''}${r.used?'<small>Из запаса на '+rub(r.used)+'</small>':''}${r.visit?'<small>'+places[r.visit.id].title+' · проезд '+rub(r.visit.fare)+'</small>':r.delta.money<0&&!r.treat?'<small>Еда · −'+rub(-r.delta.money)+'</small>':''}${r.career?.study?'<small class="value">'+professions[r.career.course].course+' +'+r.career.study+'</small>':''}${r.career?.pay?'<small class="value">+'+rub(r.career.pay)+' · '+hours(r.career.practice)+' практики</small>':''}${r.emotion?.fulfilled?'<small class="value">Желание исполнилось</small>':''}<small>План · ${name(r.intent)}</small><small>Миша · ${name(r.auto)}</small><small class="warm">${r.reason==='initiative'?'Своя идея':r.reason==='chain'?'Цепочка привычек':''}</small>${r.drift?'<small>Отвлёкся · '+name(r.drift.to)+'</small>':''}<small>${['work','slow','sport','study','tidy'].includes(r.key)?effortName(r.q):''}</small>${r.order?'<small>Чистота '+sign(r.order)+'</small>':''}${r.emotion?.stress?'<small>Стресс '+sign(r.emotion.stress)+'</small>':''}`,r.chunks.map(([k,t])=>`<b>${name(k)}</b><small>${Math.round(t/r.duration*100)}% этапа</small>`).join(''))).join('')||'<p class="muted">После первого этапа здесь появятся план, выбор Миши и результат.</p>'}
@@ -362,6 +367,7 @@ function summary(){
   const h=s.history[0]
   return `<div class="pad"><h1>День ${s.day} закончился</h1>
     <p class="quote">${s.goalDay===s.day?'Первая цель достигнута!':h.mind?inMind(s.mind):'Завтра новый день.'}</p>
+    ${moveNotice(s)}
     ${socialRecap(s)}
     <button class="jobHint" data-act="career">${jobEvent(s.career)||jobTitle(s.career)+' · Карьера'} ›</button>
     <button class="summaryFood" data-act="budget">Деньги и магазины <span>Выписка ›</span></button>
@@ -401,8 +407,8 @@ function show(html){
 function render(){
   $('#day').textContent='День '+s.day
   $('#money').textContent=rub(s.money)
-  $('main').innerHTML=[dayView,plan,profile,journal,()=>homeView(s,homeRoom),()=>careersPage(s),()=>budgetPage(s),()=>cityPage(s),()=>friendsPage(s)][tab]()
-  $('nav').innerHTML=[0,1,4,2,3].map(i=>`<button data-tab="${i}" class="${(tab>=5?2:tab)===i?'on':''}">${icon(tabs[i][0])}${tabs[i][1]}</button>`).join('')
+  $('main').innerHTML=[dayView,plan,profile,journal,()=>homeView(s,homeRoom),()=>careersPage(s),()=>budgetPage(s),()=>cityPage(s),()=>friendsPage(s),()=>housingPage(s,ownMode)][tab]()
+  $('nav').innerHTML=[0,1,4,2,3].map(i=>`<button data-tab="${i}" class="${(tab===9?4:tab>=5?2:tab)===i?'on':''}">${icon(tabs[i][0])}${tabs[i][1]}</button>`).join('')
   clock()
 }
 function advance(ms){
@@ -434,13 +440,21 @@ document.addEventListener('change',e=>{
   }
   save()
 })
-$('dialog').onclose=()=>{pendingBasket=null;pendingPurchase=null;playing=resume && !document.hidden;render()}
+$('dialog').onclose=()=>{pendingMove=null;pendingBasket=null;pendingPurchase=null;playing=resume && !document.hidden;render()}
 document.addEventListener('click',e=>{
   const b=e.target.closest('button')
   if(!b)return
   const d=b.dataset
   if(b.id==='close') return $('dialog').close()
   if(d.tab!==undefined) {tab=Number(d.tab);playing=false;scrollTo(0,0)}
+  if(tab===9&&d.tenure!==undefined)ownMode=d.tenure==='1'
+  if(tab===9&&d.listing){
+    pendingMove=moveQuote(s,d.listing,ownMode)
+    if(!pendingMove)return
+    show(moveSheet(s,pendingMove))
+    if(!pendingMove.short)$('#close').textContent='Отмена'
+    return
+  }
   if(tab===8){
     if(d.answer)answerInvite(s,d.answer)
     if(d.person)preferCall(s,d.person===s.social.preferred?null:d.person)
@@ -473,6 +487,17 @@ document.addEventListener('click',e=>{
   }
   if(d.key) {intervene(s,d.key);stopped='';scrollTo(0,0)}
   switch(d.act){
+    case 'housing':
+      if(tab!==9){housingBack=tab;ownMode=false}
+      tab=9;playing=false;scrollTo(0,0);break
+    case 'leaveHousing': tab=housingBack;scrollTo(0,0);break
+    case 'cancelMove': cancelMove(s);break
+    case 'confirmMove':
+      if(!bookMove(s,pendingMove))return
+      pendingMove=null
+      $('dialog').close()
+      scrollTo(0,0)
+      break
     case 'friends':
       if(tab!==8)friendsPrevious=tab
       tab=8;playing=false;scrollTo(0,0);break

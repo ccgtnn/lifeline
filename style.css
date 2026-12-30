@@ -258,3 +258,24 @@ dialog:has([data-act=confirmBasket]) #close{background:var(--panel);color:var(--
 .newFriend .resident{margin-bottom:5px}
 .newFriend .portrait{width:44px;height:44px}
 .cityBody .resident{margin:12px 0;font-size:14px}
+.addressPic,.cityPhoto.building{background:url(housing.webp) var(--pos) /200% 200% no-repeat}
+.addressPic{height:44px;aspect-ratio:1.5;border-radius:10px;flex:none}
+.addressLink{display:flex;width:100%;align-items:center;text-align:left;gap:11px;font-size:14px;margin:6px 0 12px}
+.addressLink small{display:block;font-size:12px}
+.addressLink strong{color:var(--a);margin-left:auto;white-space:nowrap;font-size:13px}
+.realty .row b{font-size:14px;white-space:nowrap}
+.realty .row{min-height:41px;flex-wrap:wrap}
+.realty .row small,.booking small,.realty>small{display:block;font-size:12px}
+.realty .position>.sub:last-child{margin-bottom:0}
+.housingModes{border:1px solid var(--line);border-radius:14px;padding:4px;display:flex;gap:4px;margin:16px 0 10px}
+.housingModes button{flex:1;border-radius:10px;color:var(--muted);font-size:14px;font-weight:650}
+.housingModes [aria-pressed=true]{background:#264341;color:var(--a)}
+.listing .line{margin:0;flex-wrap:wrap}
+.listing .line b{font-size:17px}
+.listing p,.booking p{font-size:14px;margin:7px 0}
+.traits{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:12px 0 4px}
+.listing .compareOnly,dialog:has([data-act=confirmMove]) #close{background:var(--panel);color:var(--fg);border:1px solid #50615d}
+.booking{padding-top:12px;border-top:1px solid var(--line);color:var(--a)}
+.booking p{margin-bottom:0}
+.realty .value{white-space:normal}
+@media(max-width:355px){.addressLink{gap:7px;font-size:13px}.addressPic{height:35px}.addressLink small{font-size:11px}}

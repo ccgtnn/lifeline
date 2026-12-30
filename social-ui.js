@@ -39,11 +39,12 @@ function invitation(s){
   const inv=s.social.invite
   if(!inv||s.i>8||s.done||inv.status==='declined'||s.i===8&&inv.status!=='accepted')return ''
   const p=people[inv.id],place=places[p.place]
+  const {fare}=routeFor(s,p.place,s.day,s.times[9]-s.times[8])
   const problem=inviteBlock(s),accepted=inv.status==='accepted'
   return `<section class="inviteCard">
     <div class="resident">${portrait(inv.id)}<span>${p.name}<small>${accepted?'Встреча запланирована':'Приглашение на сегодня'}</small></span></div>
     <p>«${p.invite}»</p>
-    <small>${stamp(s.times[8])} · ${place.title} · ${place.fare?place.fare+' ₽ за проезд':'пешком'}</small>
+    <small>${stamp(s.times[8])} · ${place.title} · ${fare?fare+' ₽ за проезд':'пешком'}</small>
     ${s.i===8?'<p class="note">Проверь выбор Миши на вкладке «Сегодня». Если он передумал, ещё можно вмешаться до выхода.</p>':
       accepted?'<button class="link" data-answer="cancel">Предупредить и отменить</button>':
       `<div class="answers"><button class="wide" data-answer="accept" ${problem?'disabled':''}>Принять</button><button class="link" data-answer="decline">Отказаться</button></div>
@@ -73,11 +74,11 @@ function discover(s,id){
   while(!isOut(id,day))day++
   const chosen=s.city.once===p.place
   const locked=s.social.invite?.status==='accepted'
-  const reason=routeFor(s,p.place,s.day,s.times[9]-s.times[8]).reason
+  const {reason,fare}=routeFor(s,p.place,s.day,s.times[9]-s.times[8])
   return `<div class="newFriend">
     <div class="resident">${portrait(id)}<span>${p.name} · ${p.role}<small>${place.title} · ${day===s.day?'сегодня':'день '+day}</small></span></div>
     ${day===s.day?(locked||s.city.once&&!chosen?'<small>На вечер уже есть планы</small>':reason&&!chosen?'<small>'+reason+'</small>':
-      '<button class="link" data-discover="'+id+'">'+(chosen?'В плане · отменить':'В план на сегодня · '+(place.fare?place.fare+' ₽':'пешком'))+'</button>'):''}
+      '<button class="link" data-discover="'+id+'">'+(chosen?'В плане · отменить':'В план на сегодня · '+(fare?fare+' ₽':'пешком'))+'</button>'):''}
   </div>`
 }
 export function friendsPage(s){

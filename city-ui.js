@@ -14,7 +14,7 @@ export function travelStatus(s){
   const elapsed=s.city.trip?(s.elapsed-t.start)*minutesIn(s)/span(s):0
   const back=(span(s)-s.elapsed)*minutesIn(s)/span(s)
   if(!s.city.trip)return 'Выход · '+p.title
-  if(elapsed<t.road/2)return p.mode+' · прибытие в '+stamp(s.times[8]+Math.ceil(t.start*minutesIn(s)/span(s))+t.road/2)
+  if(elapsed<t.road/2)return (t.mode||p.mode)+' · прибытие в '+stamp(s.times[8]+Math.ceil(t.start*minutesIn(s)/span(s))+t.road/2)
   if(back<=t.road/2)return 'Дорога домой · до '+stamp(s.times[9])
   return p.title+' · до '+stamp(s.times[9]-t.road/2)
 }
@@ -62,7 +62,7 @@ export function cityPage(s){
         <div class="cityPhoto" style="--pos:${p.pos}"><div><small>${p.district} · ${c.visits[id]?'Визитов '+c.visits[id]:'Новое место'}</small><h2>${p.title}</h2></div></div>
         <div class="cityBody">
         ${r.event?'<b class="warm">'+r.event+(later?' · завтра':' · сегодня')+'</b>':''}
-        <div class="sub"><span>${p.mode} · ${r.road} мин · ${p.fare?p.fare+' ₽':'бесплатно'}</span><b>${r.stay>=15?r.stay+' мин на месте':''}</b></div>
+        <div class="sub"><span>${r.mode} · ${r.road} мин · ${r.fare?r.fare+' ₽':'бесплатно'}</span><b>${r.stay>=15?r.stay+' мин на месте':''}</b></div>
         ${r.stay>=15?'<small>Энергия '+d.energy+' · настроение +'+d.mood+' · стресс −'+d.calm+'</small>':''}
         ${localPerson(s,id,day)}
         <button class="wide" data-place="${id}" ${promised||reason||now&&chosen?'disabled':''}>${promised?(chosen?'Встреча запланирована':'На вечер уже есть планы'):reason||text}</button></div>
@@ -71,7 +71,7 @@ export function cityPage(s){
     <h3>Обычный распорядок</h3>
     <label class="pauseMode">Каждый вечер<select data-favorite><option value="" disabled>По расписанию</option>${Object.entries(places).map(([id,p])=>'<option value="'+id+'" '+(s.plan[8]==='walk'&&c.favorite===id?'selected':'')+'>'+p.title+'</option>').join('')}</select></label>
     <button class="link" data-tab="1">Изменить ежедневный план →</button>
-    <p class="note">Разовая прогулка важнее обычного плана. Миша может остаться дома или сам выбрать событие дня. Если на выбранный маршрут не хватит денег или времени, он попробует дойти до сквера. На месте нужно провести хотя бы 15 минут.</p>
+    <p class="note">Разовая прогулка важнее обычного плана. Миша может остаться дома или сам выбрать событие дня. Если на выбранный маршрут не хватит денег или времени, он рассмотрит ближайшую пешую прогулку. На месте нужно провести хотя бы 15 минут.</p>
     <p class="note">Билет оплачивается при выходе. Если передумаешь в пути, деньги за билет не вернутся. После возвращения снова выйти в тот же вечер нельзя.</p>
     ${c.last?'<h3>Последнее впечатление</h3><p>День '+c.last.day+' · '+places[c.last.id].title+'</p><p class="quote">'+c.last.story+'</p>':''}
   </div>`

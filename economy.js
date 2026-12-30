@@ -99,7 +99,9 @@ export function settleTreat(s){
 }
 // Derive a statement from actual postings. Stock use never counts as a second expense.
 export function statement(s){
-  const out={travel:s.city.trip?.fare||0,pay:0,food:0,baskets:0,home:0,fun:0,rent:0,phone:0}
+  const last=s.housing.last
+  const deal=last?.day===s.day&&!last.failed?last:null
+  const out={owned:s.housing.owned,sale:deal?.sale||0,purchase:deal?.price||0,move:deal?.fee||0,travel:s.city.trip?.fare||0,pay:0,food:0,baskets:0,home:0,fun:0,rent:0,phone:0}
   for(const r of s.log){
     if(r.delta.money>0)out.pay+=r.delta.money
     else if(r.visit)out.travel+=r.visit.fare
@@ -112,7 +114,7 @@ export function statement(s){
     out.rent=s.rent
     out.phone=s.history[0]?.day===s.day&&!s.history[0].finance?0:bills(s.day)
   }
-  out.cost=out.travel+out.food+out.baskets+out.home+out.fun+out.rent+out.phone
-  out.net=out.pay-out.cost
+  out.cost=out.purchase+out.move+out.travel+out.food+out.baskets+out.home+out.fun+out.rent+out.phone
+  out.net=out.pay+out.sale-out.cost
   return out
 }
