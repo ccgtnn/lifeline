@@ -76,7 +76,9 @@ test('Самостоятельная жизнь на протяжении год
     tick(s,full)
     assert.equal(s.day,i)
     assert.ok(s.done && s.history.length<=14)
-    assert.ok(s.log.every(r=>r.key===r.auto))
+    assert.ok(s.log.every(r=>r.key===(r.drift?.to??r.auto) && !r.changed))
+    assert.equal(s.practice,0)
+    assert.equal(s.will,s.opening.will)
     for(const v of [s.body,s.mood,s.energy,...Object.values(s.habits)])assert.ok(v>=0 && v<=100)
     tomorrow(s)
   }

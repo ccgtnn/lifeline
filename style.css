@@ -77,3 +77,22 @@ summary{cursor:pointer;padding:12px 0;font-size:14px;color:var(--a)}
 .note{font-size:12px}
 @media(max-height:800px){.scene{height:26dvh}.option{min-height:52px;padding:7px 11px}.group{padding:10px 0}.line{margin-top:5px}}
 @media(max-width:350px){.clock{font-size:31px}.timebar{gap:5px}.pill{font-size:13px}.timebar small{font-size:11px}.metric small{font-size:10px}.group{gap:5px}.option small{font-size:11px}.scene{height:clamp(146px,24dvh,205px)}}
+.pauseMode,.slot div{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pauseMode{font-size:14px;color:var(--muted)}
+.pauseMode select,.slot select{background:var(--panel);padding:0 9px;border:1px solid var(--line);border-radius:10px;color:var(--fg);font-size:14px}
+.slot{padding:10px 0;border-bottom:1px solid var(--line)}
+.slot label{display:block;margin-bottom:6px;font-size:14px}
+.slot select[data-boundary]{color:var(--a);width:87px}
+.slot select[data-slot]{flex:1;min-width:0}
+.slot div{justify-content:start}
+.alert{font-size:13px;color:var(--warm);margin-bottom:6px}
+.quote small{display:block;margin:0 0 2px;color:var(--warm)}
+table{border-collapse:collapse;font-size:13px;width:100%}
+th{color:var(--a)}
+td,th{text-align:right;border-bottom:1px solid var(--line);padding:8px 3px}
+td:first-child,th:first-child{text-align:left}
+@media(max-width:360px){.sub{font-size:11px}.pauseMode select{max-width:62%}}
+.timebar small{line-height:1.25}
+.timebar .pill{flex-shrink:0}
+.timebar>div{min-width:0}
+@media(max-width:370px){.timebar{padding-inline:10px;gap:6px}.timebar small{font-size:11px}.timebar .pill{padding-inline:10px}.clock{font-size:31px}}

@@ -1,0 +1,77 @@
+// All randomness lives in the state. The UI and the lab never roll dice.
+export function roll(s,n){
+  s.seed=(Math.imul(1664525,s.seed)+1013904223)>>>0
+  return Math.floor(s.seed/4294967296*n)
+}
+const links={
+  scroll:{skip:62,scroll:19,stall:25,order:16},
+  skip:{scroll:22,rest:18},
+  wake:{cook:25},
+  cook:{book:13},
+  book:{work:18,sleep:24},
+  work:{cook:15,sport:22},
+  sport:{cook:30,rest:14},
+  rest:{study:17},
+  study:{book:25},
+  snack:{slow:14},
+  nap:{snack:12}
+}
+export function choose(s,keys) {
+  const previous=s.log.at(-1)?.key
+  const tired=s.energy<40, low=s.mood<45
+  // Rewriting several usually automatic actions in one day increases resistance.
+  const hard=s.habits[s.intent]<50
+  const resistance=hard ? Math.min(3,s.changes) : 0
+  let initiative=null
+  if(keys.includes('sport')&&!s.inspired&&!tired && roll(s,100)<31){
+    const ideas=['sport','chat','study','tidy'].filter(k=>k!==s.intent)
+    initiative=ideas[roll(s,ideas.length)]
+  }
+  s.ranking=keys.map(key=>{
+    const habit=s.habits[key]
+    const plan=key===s.intent ? 18 : 0
+    const chain=links[previous]?.[key]||0
+    const desire=key===initiative?68:0
+    const strain=plan ? resistance*5 : 0
+    let state=0
+    if(tired && ['nap','rest','order','slow','sleep'].includes(key)) state+=22
+    if(tired && ['sport','study','work','wake'].includes(key)) state-=18
+    if(low && ['scroll','chat','order','stall'].includes(key)) state+=17
+    if(s.money<2000 && ['work','snack'].includes(key)) state+=27
+    if(key==='order' && s.money<2000) state-=40
+    const impulse=roll(s,31)-15
+    return {key,habit,plan,chain,desire,strain,state,impulse,
+      score:habit+plan+state+impulse+chain+desire-strain}
+  }).sort((a,b)=>b.score-a.score)
+  const best=s.ranking[0]
+  s.auto=s.current=best.key
+  s.initiative=!!best.desire
+  if(s.initiative) s.inspired=true
+  s.reason=s.initiative?'initiative':best.chain?'chain':null
+  s.drift=null
+  s.checked=false
+  s.focusRoll=roll(s,100)
+  s.effortRoll=roll(s,41)-20
+}
+export function quality(s,k) {
+  if(!['work','slow','sport','study','tidy'].includes(k))return 1
+  const score=s.energy*.5+s.mood*.2+s.habits[k]*.3+s.effortRoll-4*s.changes
+  return score<35?.65:score>=68?1.2:1
+}
+export const effortName = q=>q<1?'Вполсилы':q>1?'С отдачей':'В обычном темпе'
+export function loseFocus(s) {
+  s.checked=true
+  const from=s.current
+  const to=({work:'slow',slow:'stall',sport:'scroll',study:'scroll',book:'scroll',tidy:'rest'})[from]
+  if(!to)return
+  const risk=Math.min(85,16+Math.floor((100-s.habits[from])/5)+(s.energy<40?26:0)+s.changes*5)
+  if(s.focusRoll>=risk)return
+  s.drift={from,to,risk}
+  s.current=to
+}
+export function pauseReason(s,mode) {
+  if(!mode||s.done)return ''
+  if(s.drift && s.current===s.drift.to)return 'Миша отвлёкся'
+  if(mode==='plan'&&s.current!==s.intent)return 'Отклонение от плана'
+  return ''
+}

@@ -1,5 +1,9 @@
-// One game day is made of fixed time windows. Decisions can change mid-window.
+import {baseline,span,minutesIn} from './schedule.js'
+import {choose,quality,loseFocus,pauseReason} from './behavior.js'
+export {duration} from './schedule.js'
 export const activities = {
+  skip: ['Пропустить еду', 'Уже столько времени? Поем потом…', -12, -4, 0, 2, 12],
+  tidy: ['Навести порядок', 'Открою окно и наконец разберу стол.', -5, 7, 0, 3, 22],
   wake: ['Встать и размяться', 'Пока город спит, успею немного размяться.', 3, 4, 0, 0, 30],
   nap: ['Ещё поспать', 'Ещё полчасика… Будильник ведь можно переставить.', 8, 0, 0, 0, 78],
   scroll: ['Полистать ленту', 'Посмотрю, что там нового. Буквально на минутку.', -3, 2, 0, 3, 68],
@@ -16,9 +20,9 @@ export const activities = {
   book: ['Почитать', 'Вчера остановился на самом интересном месте.', 3, 5, 0, 3, 28],
   sleep: ['Лечь пораньше', 'Закрою шторы. Завтра скажу себе спасибо.', 15, 3, 0, 0, 36]
 }
-const meal = ['cook','snack','order']
+const meal = ['cook','snack','order','skip']
 const shift = ['work','slow','stall']
-const free = ['sport','rest','study','chat','scroll','book']
+const free = ['sport','rest','study','chat','scroll','book','tidy']
 export const slots = [
   ['07:00','Подъём',['wake','nap','scroll']],
   ['07:30','Завтрак',meal],
@@ -32,22 +36,25 @@ export const slots = [
   ['21:30','Время для себя',free],
   ['22:30','Перед сном',['sleep','book','scroll']]
 ]
-export const duration = 15000
 export const clamp = x => Math.min(100,Math.max(0,x))
 export const cap = s => Math.min(30, 12+Math.floor(s.practice/2))
-export const end = i => slots[i+1]?.[0] || '23:00'
-export function create(seed=2) {
+export function create(seed=2,{plan,times}={}) {
   const s = {
-    seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
+    nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
     will:12, practice:0, skill:0, body:55, rent:800,
     habits:Object.fromEntries(Object.entries(activities).map(([k,a])=>[k,a[6]])),
     plan:['wake','cook','book','work','cook','work','sport','cook','study','chat','sleep'],
     log:[], history:[], streak:0
   }
+  if(plan && plan.length===slots.length && slots.every((r,i)=>r[2].includes(plan[i]))) s.plan=[...plan]
+  if(times && times.length===baseline.length && baseline.every((b,i)=>Number.isInteger(times[i]) && times[i]%15===0 && Math.abs(times[i]-b)<=90 && times[i]<1440 && (!i||times[i]>times[i-1])))s.nextTimes=[...times]
   startDay(s)
   return s
 }
 function startDay(s) {
+  s.times=[...s.nextTimes]
+  s.changes=0
+  s.inspired=false
   s.opening = {money:s.money, body:s.body, mood:s.mood, skill:s.skill, will:s.will}
   s.log=[]
   begin(s)
@@ -55,28 +62,14 @@ function startDay(s) {
 function begin(s) {
   s.elapsed=0
   s.parts={}
+  s.directed={}
   s.pending=0
   s.intent=s.plan[s.i]
-  s.ranking=slots[s.i][2].map(key=>{
-    const habit=s.habits[key]
-    const plan=key===s.intent ? 18 : 0
-    const tired=s.energy<40
-    const low=s.mood<45
-    let state=0
-    if(tired && ['nap','rest','order','slow','sleep'].includes(key)) state+=22
-    if(tired && ['sport','study','work','wake'].includes(key)) state-=18
-    if(low && ['scroll','chat','order','stall'].includes(key)) state+=17
-    if(s.money<2000 && ['work','snack'].includes(key)) state+=27
-    if(key==='order' && s.money<2000) state-=40
-    // A saved seed keeps choices stable across pauses and reloads.
-    s.seed=(Math.imul(1664525,s.seed)+1013904223)>>>0
-    const impulse=Math.floor(s.seed/4294967296*31)-15
-    return {key,habit,plan,state,impulse,score:habit+plan+state+impulse}
-  }).sort((a,b)=>b.score-a.score)
-  s.auto=s.current=s.ranking[0].key
+  choose(s,slots[s.i][2])
 }
 export function cost(s,key) {
-  if(key===s.current || key===s.auto) return 0
+  if(key===s.current || key===(s.drift?.to??s.auto)) return 0
+  if(key===s.drift?.from) return 2
   const alt=s.ranking.find(r=>r.key===key)
   if(!alt) return Infinity
   return Math.max(1,Math.ceil((s.ranking[0].score-alt.score)/10))
@@ -99,21 +92,42 @@ export function schedule(s,i,key) {
 }
 export function effects(s,key,fraction=1) {
   const [,,energy,mood,cash]=activities[key]
-  return {energy:Math.round(energy*fraction),mood:Math.round(mood*fraction),
-    money:Math.round((cash+(key==='work'?Math.min(500,s.skill*25):0))*fraction)}
+  const q=quality(s,key)
+  const scale=['work','slow','stall'].includes(key)?minutesIn(s)/240:
+    key==='nap'||key==='sleep'?Math.min(1.5,minutesIn(s)/30):1
+  return {energy:Math.round(energy*fraction*scale*(q>1?1.15:1)),
+    mood:Math.round(mood*fraction*(mood>0?q:1)),
+    money:Math.round((cash+(key==='work'?Math.min(500,s.skill*25):0))*fraction*q*scale)}
 }
-export function tick(s,ms) {
+export function gains(s,key) {
+  const q=quality(s,key)
+  if(key==='sport')return Math.max(1,Math.round(Math.min(1,minutesIn(s)/60)*3*q))
+  if(key==='study')return q>1 && minutesIn(s)>=60?2:1
+  return 0
+}
+export function tick(s,ms,mode="") {
   if(s.done || !Number.isFinite(ms) || ms<=0) return
   s.pending=0
   while(ms>0 && !s.done) {
-    const part=Math.min(duration-s.elapsed,ms)
+    const size=span(s)
+    const boundary=s.checked?size:Math.round(size*.4)
+    const part=Math.min(boundary-s.elapsed,ms)
     s.parts[s.current]=(s.parts[s.current]||0)+part
+    if(s.current!==(s.drift?.to??s.auto))s.directed[s.current]=(s.directed[s.current]||0)+part
     s.elapsed+=part
     ms-=part
-    if(s.elapsed>=duration) finish(s)
+    if(s.elapsed>=boundary){
+      if(!s.checked) {
+        loseFocus(s)
+        if(!s.drift)continue
+      } else finish(s)
+      const reason=pauseReason(s,mode)
+      if(reason)return reason
+    }
   }
 }
 function finish(s) {
+  const duration=span(s)
   const chunks=Object.entries(s.parts).sort((a,b)=>b[1]-a[1])
   const key=chunks[0][0]
   const delta={money:0,mood:0,energy:0}
@@ -121,17 +135,23 @@ function finish(s) {
     const d=effects(s,k,ms/duration)
     for(const prop in delta) delta[prop]+=d[prop]
   }
+  const q=quality(s,key)
+  const growth=gains(s,key)
   s.money+=delta.money
   s.mood=clamp(s.mood+delta.mood)
   s.energy=clamp(s.energy+delta.energy)
   // Only a sustained action trains a habit.
-  if(chunks[0][1]>=duration/2) {
-    s.habits[key]=Math.min(95,s.habits[key]+4)
+  const sustained=chunks[0][1]>=duration/2
+  const changed=sustained && s.directed[key]>=duration/2
+  if(sustained) {
+    s.habits[key]=Math.min(95,s.habits[key]+(q<1?2:q>1?6:4))
     if(key!==s.auto) s.habits[s.auto]=Math.max(5,s.habits[s.auto]-3)
-    if(key==='study') s.skill++
-    if(key==='sport') s.body=clamp(s.body+3)
+    if(key==='study') s.skill+=growth
+    if(key==='sport') s.body=clamp(s.body+growth)
   }
-  s.log.push({key,auto:s.auto,intent:s.intent,chunks,delta})
+  if(changed)s.changes++
+  s.log.push({key,auto:s.auto,intent:s.intent,chunks,delta,duration,q,sustained,
+    reason:s.reason,drift:s.drift,changed:!!changed})
   if(s.i<slots.length-1) {
     s.i++
     begin(s)
@@ -140,13 +160,13 @@ function finish(s) {
   s.done=true
   s.money-=s.rent
   s.body=clamp(s.body-1-(s.energy<20?2:0))
-  const trained=s.log.some(row=>row.key==='sport' && row.chunks[0][1]>=duration/2)
-  const changed=s.log.some(row=>row.key!==row.auto && row.key===row.intent && row.chunks[0][1]>=duration/2)
-  if(changed) s.practice++
+  const trained=s.log.some(row=>row.key==='sport' && row.sustained)
+  const practiced=s.log.some(row=>row.changed && row.key===row.intent)
+  if(practiced) s.practice++
   s.streak=trained?s.streak+1:0
   if(!s.goalDay && s.streak>=3 && s.money>=20000) s.goalDay=s.day
-  s.history.unshift({day:s.day,net:s.money-s.opening.money,trained,changed,
-    count:s.log.filter(r=>r.key===r.intent).length})
+  s.history.unshift({day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
+    count:s.log.filter(r=>r.key===r.intent && r.sustained).length})
   s.history.length=Math.min(14,s.history.length)
 }
 export function tomorrow(s) {
@@ -154,7 +174,8 @@ export function tomorrow(s) {
   s.day++
   s.i=0
   s.done=false
-  s.energy=clamp(s.energy+(s.log.at(-1).key==='scroll'?24:43))
+  const sleep=1440-s.times.at(-1)+s.nextTimes[0]
+  s.energy=clamp(s.energy+Math.round((s.log.at(-1).key==='scroll'?24:43)*sleep/480))
   s.mood=clamp(Math.round(s.mood*.85+9))
   s.will=Math.max(6,cap(s)-(s.energy<45?3:0)-(s.mood<35?2:0))
   startDay(s)

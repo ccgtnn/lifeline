@@ -1,5 +1,7 @@
-import {create,cap,end,slots,activities,duration,intervene,schedule,tick,tomorrow,cost,effects} from './engine.js'
-
+import {create,cap,slots,activities,intervene,schedule,tick,tomorrow,cost,effects,gains} from './engine.js'
+import {nowAt,stamp,span,end,lengthAt,moveBoundary,clockLimits} from './schedule.js'
+import {quality,effortName,pauseReason} from './behavior.js'
+import {simulate} from './lab.js'
 const icons={
   sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5 M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
   plan:'M5 5h14q2 0 2 2v13H3V7q0-2 2-2M7 3v4m10-4v4M3 10h18M7 14h3m4 0h3M7 17h3',
@@ -18,7 +20,9 @@ const rub=n=>n.toLocaleString('ru-RU')+' ₽'
 const sign=n=>n>0?'+'+n:String(n)
 const row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`
 const tabs=[['sun','Сегодня'],['plan','План'],['user','Герой'],['log','Журнал']]
-const key='lifeline-0.1'
+const key='lifeline-0.2'
+const modes=[['','Выкл.'],['drift','Отвлечения'],['plan','Все отклонения']]
+let stopped=''
 let s=create(), tab=0, playing=false, speed=1, resume=false
 try {
   const data=JSON.parse(localStorage.getItem(key))
@@ -41,66 +45,93 @@ function stats(){
 }
 function dayView(){
   if(s.done) return summary()
-  const [time,label,keys]=slots[s.i]
+  const [,label,keys]=slots[s.i]
   const room=[0,2,0,1,2,1,3,2,3,3,0][s.i]
   const pos=['left top','right top','left bottom','right bottom'][room]
   const tint=s.i===10?'#15134899':s.i===7?'#78361740':'transparent'
   const sorted=[s.current,...keys.filter(k=>k!==s.current)].sort((a,b)=>priority(b)-priority(a))
-  function priority(k){return k===s.current?3:k===s.intent?2:k===s.auto?1:0}
+  function priority(k){return k===s.current?4:k===s.drift?.from?3:k===s.intent?2:k===s.auto?1:0}
+  const natural=s.drift?.to??s.auto
+  const origin=s.current!==natural?'Твоё решение':s.drift?'Новый выбор':s.initiative?'Своя идея':s.reason==='chain'?'По привычке':'Выбор Миши'
+  const q=quality(s,s.current)
+  const why=s.drift && s.current===natural?'Бросил дело на полпути':!s.drift && s.reason==='chain'&&s.current===natural?'После «'+name(s.log.at(-1).key)+'»':''
   const first=!s.elapsed && !s.i && !playing
   return `<section class="scene" style="--pos:${pos};--tint:${tint}">
     <div class="timebar">
-      <div><div class="clock"></div><small>${label} · до ${end(s.i)}</small></div>
+      <div><div class="clock"></div><small>${label}<br>до ${end(s)}</small></div>
       <button class="pill" data-act="play">${playing?icon('pause')+'Пауза':icon('play')+(first?'Начать день':'Продолжить')}</button>
       <button class="pill speed" aria-label="Скорость времени" data-act="speed">×${speed}</button>
     </div></section><div class="track"><i id="progress"></i></div>
     <div class="pad">${stats()}
     <div class="line"><h2>Миша, 25 лет</h2><button class="link" data-act="why">${icon('info')}Почему так?</button></div>
-    <p class="quote">«${activities[s.current][1]}»</p>
-    <div class="sub"><span>${s.current===s.auto?'Выбор Миши':'Твоё решение'}</span><span id="partial"></span></div>
+    ${stopped?'<div class="alert">Автопауза · '+stopped+'</div>':''}
+    <p class="quote">${why?'<small>'+why+'</small>':''}«${activities[s.current][1]}»</p>
+    <div class="sub"><span>${origin}${['work','slow','sport','study','tidy'].includes(s.current)?' · '+effortName(q):''}</span><span id="partial"></span></div>
     ${sorted.map(option).join('')}
-    ${s.day===1 && s.i===0?'<p class="note">Миша действует сам. Выбери другой вариант за ✧.</p>':''}
+    ${s.day===1 && !s.i?'<p class="note">Миша действует сам. Выбери другой вариант за ✧.</p>':''}
+    ${pauseSelect()}
     <div class="line"><small>${s.i<10?'Далее · '+slots[s.i+1][1]:'Далее · Итоги дня'}</small>
       <button class="link" data-act="next">Завершить этап →</button></div></div>`
 }
 function option(k) {
   const selected=k===s.current, price=cost(s,k)
   const {energy,mood,money}=effects(s,k)
-  const detail=[energy?'Энергия '+sign(energy):'',mood?'настроение '+sign(mood):'',money?sign(money)+' ₽':'',k==='sport'?'форма +3':'',k==='study'?'навык +1':''].filter(Boolean).join(' · ')
+  const detail=[energy?'Энергия '+sign(energy):'',mood?'настроение '+sign(mood):'',money?sign(money)+' ₽':'',k==='sport'?'форма +'+gains(s,k):'',k==='study'?'навык +'+gains(s,k):''].filter(Boolean).join(' · ')
   return `<button class="option ${selected?'chosen':''}" data-key="${k}" ${selected||price>s.will+s.pending?'disabled':''}>
-    <span><b>${name(k)}</b><small>${k===s.intent?'<span class="warm">План</span> · ':''}${detail}</small></span>
+    <span><b>${s.drift?.from===k&&!selected?'↩ ':''}${name(k)}</b><small>${k===s.intent?'<span class="warm">План</span> · ':''}${detail}</small></span>
     <span class="value">${selected?icon('check'):price?price+' '+icon('will'):'Сам'}</span></button>`
 }
 function clock(){
   if(tab || s.done)return
-  const minutes=str=>Number(str.slice(0,2))*60+Number(str.slice(3))
-  const start=minutes(slots[s.i][0])
-  const t=start+Math.floor((minutes(end(s.i))-start)*s.elapsed/duration)
-  $('.clock').textContent=[Math.floor(t/60),t%60].map(n=>String(n).padStart(2,'0')).join(':')
-  $('#partial').textContent=s.elapsed>=duration/2?'Эффекты за полный этап':slots[s.i][0]+' – '+end(s.i)
-  $('#progress').style.width=s.elapsed/duration*100+'%'
+  $('.clock').textContent=nowAt(s)
+  $('#partial').textContent=s.elapsed>0?'За весь этап':stamp(s.times[s.i])+' – '+end(s)
+  $('#progress').style.width=s.elapsed/span(s)*100+'%'
+}
+function pauseSelect(){
+  return `<label class="pauseMode">Автопауза<select data-pause>${modes.map(([id,title])=>`<option value="${id}" ${s.pauseMode===id?'selected':''}>${title}</option>`).join('')}</select></label>`
+}
+function timeControl(i){
+  const [min,max]=clockLimits(s.nextTimes,i)
+  let options=''
+  for(let n=min;n<=max;n+=15)options+=`<option value="${n}" ${s.nextTimes[i]===n?'selected':''}>${stamp(n)}</option>`
+  return `<select aria-label="Начало · ${slots[i]?.[1]||'Ночь'}" data-boundary="${i}">${options}</select>`
 }
 function plan(){
   return `<div class="pad"><h1>План дня</h1>
-    <p class="muted">Выбери занятия. Миша постарается следовать плану, но привычка может оказаться сильнее. План повторяется каждый день.</p>
-    ${slots.map(([time,title,keys],i)=>`<div class="row">
-      <label for="slot${i}"><time>${time}</time> · ${i<=s.i?'завтра':'сегодня'}<small>${title}</small></label>
-      <select data-slot="${i}" id="slot${i}">${keys.map(k=>`<option value="${k}" ${s.plan[i]===k?'selected':''}>${name(k)}</option>`).join('')}</select></div>`).join('')}
-    <p class="note">План сохраняется сразу. Текущий выбор можно изменить на экране «Сегодня».</p></div>`
+    ${pauseSelect()}
+    <p class="note">«Отвлечения» останавливают время, когда Миша бросает дело. «Все отклонения» также ловят выбор вне плана в начале этапа.</p>
+    <h3>Распорядок на завтра</h3>
+    <p class="note">Сдвигай начало с шагом 15 минут. Соседние занятия изменят длительность. Время меняется с завтрашнего дня, выбор будущих занятий действует уже сегодня.</p>
+    ${slots.map(([,title,keys],i)=>`<div class="slot">
+      <label for="slot${i}">${title} <small>· ${lengthAt(s.nextTimes,i)} мин</small></label>
+      <div>${timeControl(i)}<select data-slot="${i}" id="slot${i}">${keys.map(k=>`<option value="${k}" ${s.plan[i]===k?'selected':''}>${name(k)}</option>`).join('')}</select></div>
+      </div>`).join('')}
+    <div class="slot"><label>Ночной сон · ${1440-s.nextTimes.at(-1)+s.nextTimes[0]} мин</label><div>${timeControl(11)}<small>Конец дня</small></div></div>
+    <p class="note">План сохраняется автоматически и повторяется каждый день. Текущий выбор меняется на экране «Сегодня».</p></div>`
+}
+function lab(){
+  const config={days:30,plan:s.plan,times:s.nextTimes}
+  const a=simulate(config),b=simulate({...config,guide:true})
+  const line=(label,k)=>`<tr><td>${label}</td><td>${a[k]}</td><td>${b[k]}</td></tr>`
+  return `<h2>Лаборатория · 30 дней</h2><p>Два Миши с одинакового старта пробуют твой план. Первый живёт сам. Второго направляем в начале каждого этапа, пока хватает ✧.</p>
+    <table><tr><th>За месяц</th><th>Сам</th><th>С помощью</th></tr>
+    ${line('По плану из 330','matched')}${line('С тренировкой, дней','trained')}${line('Отвлечения','interruptions')}${line('Свои идеи','initiatives')}${line('Расход ✧','spent')}${line('Доход за вычетом трат, ₽','net')}${line('Форма в конце','body')}${line('Навык в конце','skill')}</table>
+    <p class="note">Один тестовый сценарий. У обоих на старте 15 000 ₽. Прогресс твоего Миши не меняется.</p>`
 }
 function profile(){
   return `<div class="pad"><h1>Миша, 25 лет</h1>
     <p class="muted">Екатеринбург · Съёмная однушка · Фриланс</p>${stats()}
     <h3>Первая цель</h3><p>${s.goalDay?'Выполнена на '+s.goalDay+'-й день. ':''}Накопить 20 000 ₽ и тренироваться три дня подряд.</p>
     <div class="box">${row('На счету',rub(s.money))}${row('Серия тренировок',s.streak+' из 3')}${row('Физическая форма',s.body+'/100')}${row('Проф. навык',s.skill)}</div>
-    <p class="note">Каждый урок добавляет 25 ₽ за заказ в фокусе, до +500 ₽. Аренда — ${rub(s.rent)} в день.</p>
+    <p class="note">За каждый уровень навыка Миша получает ещё 25 ₽ за четыре часа в фокусе до поправки на качество. Максимальная прибавка — 500 ₽. Аренда — ${rub(s.rent)} в день.</p>
+    <button class="wide" data-act="lab">Лаборатория · сравнить 30 дней</button>
     <h3>Привычки</h3><p class="muted">Чем выше число, тем сильнее привычка. Половины этапа хватает, чтобы закрепить главное действие.</p>
     ${Object.keys(s.habits).sort((a,b)=>s.habits[b]-s.habits[a]).map(k=>row(name(k),s.habits[k]+'/100')).join('')}
     <button class="link warm" data-act="reset">Начать заново</button></div>`
 }
 function journal(){
   return `<div class="pad"><h1>Журнал</h1><h3>День ${s.day}</h3>
-    ${s.log.map((r,i)=>row(`<time>${slots[i][0]}</time> · ${slots[i][1]}<small>План · ${name(r.intent)}</small><small>Миша · ${name(r.auto)}</small>`,r.chunks.map(([k,t])=>`<b>${name(k)}</b><small>${Math.round(t/duration*100)}% этапа</small>`).join(''))).join('')||'<p class="muted">После первого этапа здесь появятся план, выбор Миши и результат.</p>'}
+    ${s.log.map((r,i)=>row(`<time>${stamp(s.times[i])}</time> · ${slots[i][1]}<small>План · ${name(r.intent)}</small><small>Миша · ${name(r.auto)}</small><small class="warm">${r.reason==='initiative'?'Своя идея':r.reason==='chain'?'Цепочка привычек':''}</small>${r.drift?'<small>Отвлёкся · '+name(r.drift.to)+'</small>':''}<small>${['work','slow','sport','study','tidy'].includes(r.key)?effortName(r.q):''}</small>`,r.chunks.map(([k,t])=>`<b>${name(k)}</b><small>${Math.round(t/r.duration*100)}% этапа</small>`).join(''))).join('')||'<p class="muted">После первого этапа здесь появятся план, выбор Миши и результат.</p>'}
     <h3>Последние дни</h3>${s.history.map(h=>row('День '+h.day+' · '+h.count+'/11 по плану'+(h.trained?'<small>Тренировка</small>':''),sign(h.net)+' ₽')).join('')||'<p class="muted">Первый день ещё идёт.</p>'}</div>`
 }
 function summary(){
@@ -115,8 +146,11 @@ function summary(){
 function explain(){
   const r=s.ranking[0]
   return `<h2>Почему так?</h2><p>Миша выбрал «${name(s.auto)}». ${r.key===s.intent?'На этот раз план совпал с его желанием.':'По плану — «'+name(s.intent)+'».'}</p>
-    <p class="muted">Привычки тянут к знакомому. План даёт +18, а усталость, настроение и нехватка денег меняют приоритеты. Влияет и случайный порыв.</p>
-    ${s.ranking.map(a=>row(name(a.key)+`<small>Привычка ${a.habit} · план ${sign(a.plan)}<br>Состояние ${sign(a.state)} · порыв ${sign(a.impulse)}</small>`,'<b>'+a.score+'</b>')).join('')}
+    ${s.drift?'<p class="warm">Миша отвлёкся. Было «'+name(s.drift.from)+'», стало «'+name(s.drift.to)+'». Вернуть к делу можно за 2 ✧.</p>':''}
+    ${s.initiative?'<p>Миша сам захотел попробовать другое занятие. Такие идеи возникают до одного раза в день.</p>':''}
+    <p class="muted">Привычки тянут к знакомому. План даёт +18, а усталость, настроение и нехватка денег меняют приоритеты. Недавнее занятие может потянуть за собой следующее. Чем чаще за день меняешь поведение Миши, тем сильнее он сопротивляется непривычным планам.</p>
+    ${s.ranking.map(a=>row(name(a.key)+`<small>Привычка ${a.habit} · план ${sign(a.plan)}<br>Состояние ${sign(a.state)} · порыв ${sign(a.impulse)}${a.chain?'<br>Цепочка +'+a.chain:''}${a.desire?'<br>Своя идея +'+a.desire:''}${a.strain?'<br>Сопротивление −'+a.strain:''}</small>`,'<b>'+a.score+'</b>')).join('')}
+    <p class="note">Энергия, настроение и привычка влияют на качество работы, тренировки, уборки и учёбы. Вполсилы Миша заработает меньше, с отдачей получит больше, но сильнее устанет.</p>
     <p class="note">Каждые 10 баллов разницы стоят 1 ✧ с округлением вверх, минимум 1. Вернуться к решению Миши можно бесплатно. До запуска времени выбор можно поменять без потерь.</p>
     <p class="note">На кнопках указаны эффекты за весь этап. При смене занятия энергия, настроение и деньги делятся по времени. Навык и форма растут за основное занятие от половины этапа.</p>`
 }
@@ -136,13 +170,21 @@ function render(){
 }
 function advance(ms){
   const old=s.i
-  tick(s,ms)
-  if(s.done) playing=false
-  if(old!==s.i || s.done) {render();scrollTo(0,0);save()}
+  const drift=s.drift
+  stopped=tick(s,ms,s.pauseMode)||''
+  if(s.done||stopped) playing=false
+  if(old!==s.i || s.done || drift!==s.drift || stopped) {render();scrollTo(0,0);save()}
   else clock()
 }
 document.addEventListener('change',e=>{
-  if(e.target.matches('select')) {schedule(s,Number(e.target.dataset.slot),e.target.value);save()}
+  const el=e.target
+  if(el.matches('[data-pause]')) {s.pauseMode=el.value;stopped='';$('.alert')?.remove()}
+  if(el.matches('[data-slot]'))schedule(s,Number(el.dataset.slot),el.value)
+  if(el.matches('[data-boundary]')) {
+    moveBoundary(s,Number(el.dataset.boundary),Number(el.value))
+    render()
+  }
+  save()
 })
 $('dialog').onclose=()=>{playing=resume && !document.hidden;render()}
 document.addEventListener('click',e=>{
@@ -151,16 +193,17 @@ document.addEventListener('click',e=>{
   const d=b.dataset
   if(b.id==='close') return $('dialog').close()
   if(d.tab!==undefined) {tab=Number(d.tab);playing=false;scrollTo(0,0)}
-  if(d.key) intervene(s,d.key)
+  if(d.key) {intervene(s,d.key);stopped='';scrollTo(0,0)}
   switch(d.act){
+    case 'lab': return show(lab())
     case 'why': return show(explain())
     case 'stats': return show(`<h2>Состояние Миши</h2><h3>Самосознание · ${s.will} из ${cap(s)}</h3><p>Расходуется при вмешательстве и восстанавливается за ночь. Низкая энергия и плохое настроение утром уменьшают запас.</p><p>Помоги Мише выполнить запланированное вопреки привычке хотя бы полэтапа. Каждые два таких дня дают +1 к запасу, до 30. Дней практики — ${s.practice}.</p><h3>Энергия · ${s.energy}</h3><p>Ниже 40 Миша чаще ищет отдых. Если закончить день в телефоне, сон восстановит меньше сил.</p><h3>Настроение · ${s.mood}</h3><p>Ниже 45 сильнее тянет отвлечься или поговорить с другом.</p>`)
-    case 'play': playing=!playing;break
+    case 'play': stopped='';playing=!playing;break
     case 'speed': speed=speed===1?2:speed===2?4:1;break
-    case 'next': return advance(duration-s.elapsed)
-    case 'tomorrow': tomorrow(s);playing=true;scrollTo(0,0);break
+    case 'next': return advance(span(s)-s.elapsed)
+    case 'tomorrow': tomorrow(s);stopped=pauseReason(s,s.pauseMode);playing=!stopped;scrollTo(0,0);break
     case 'reset': return show('<h2>Начать заново?</h2><p>Текущий прогресс будет удалён.</p><button class="wide" data-act="erase">Удалить прогресс</button>')
-    case 'erase': s=create();tab=0;speed=1;resume=false;$('dialog').close();scrollTo(0,0);break
+    case 'erase': stopped='';s=create();tab=0;speed=1;resume=false;$('dialog').close();scrollTo(0,0);break
   }
   save()
   render()
@@ -174,7 +217,7 @@ setInterval(()=>{
   const now=performance.now()
   if(playing) {
     const pending=s.pending
-    advance(Math.min(300,now-last)*speed)
+    advance(Math.round(Math.min(300,now-last)*speed))
     if(pending) render()
   }
   last=now
