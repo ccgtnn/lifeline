@@ -1,3 +1,4 @@
+import {newMarket,openMarket,groceryCost,planTreat,todaysTreat,treatChoice,settleTreat,statement,bills} from './economy.js'
 import {newCareer,startWorkday,workTerms,isShift,shiftProgress,recordCareer} from './career.js'
 import {newHome,homeSnapshot,furnishing,useHome,closeHome,bedding} from './home.js'
 import {newMind,settleMind,closeMind,wakeMind,dailyPenalty,enjoyment} from './psyche.js'
@@ -44,7 +45,7 @@ export const clamp = x => Math.min(100,Math.max(0,x))
 export const cap = s => Math.min(30, 12+Math.floor(s.practice/2))
 export function create(seed=2,{plan,times}={}) {
   const s = {
-    career:newCareer(), home:newHome(), mind:newMind(), vitals:newVitals(), nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
+    market:newMarket(), career:newCareer(), home:newHome(), mind:newMind(), vitals:newVitals(), nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
     will:12, practice:0, skill:0, body:55, rent:800,
     habits:Object.fromEntries(Object.entries(activities).map(([k,a])=>[k,a[6]])),
     plan:['wake','cook','book','work','cook','work','sport','cook','study','chat','sleep'],
@@ -64,6 +65,7 @@ function startDay(s) {
   s.inspired=false
   s.opening = {money:s.money, body:s.body, mood:s.mood, skill:s.skill, will:s.will}
   s.log=[]
+  openMarket(s)
   begin(s)
 }
 function begin(s) {
@@ -76,6 +78,7 @@ function begin(s) {
   s.intent=s.home.cleanAt===s.i?'tidy':s.plan[s.i]
   if(s.home.cleanAt===s.i)s.home.cleanAt=null
   choose(s,slots[s.i][2])
+  planTreat(s)
 }
 export function cost(s,key) {
   if(key===s.current || key===(s.drift?.to??s.auto)) return 0
@@ -100,6 +103,10 @@ export function schedule(s,i,key) {
   s.plan[i]=key
   return true
 }
+function ingredients(s,fraction){
+  const retail=-Math.round((activities.cook[4]+furnishing(s.place,'cook').price)*fraction)
+  return groceryCost(s,retail)
+}
 export function effects(s,key,fraction=1) {
   const [,,energy,mood,cash]=activities[key]
   const bonus=furnishing(s.place,key)
@@ -107,9 +114,10 @@ export function effects(s,key,fraction=1) {
   const job=workTerms(s.career,key)
   const scale=isShift(key)?minutesIn(s)/240:
     key==='nap'||key==='sleep'?Math.min(1.5,minutesIn(s)/30):1
+  const amount=Math.round(((job.cash??cash)+bonus.price)*fraction*q*scale*bonus.pay)
   return {energy:Math.round(((energy+job.energy)*(q>1?1.15:1)+bonus.energy)*fraction*scale),
     mood:Math.round((enjoyment(s.mind,key,mood)*(mood>0?q:1)+bonus.mood)*fraction),
-    money:Math.round(((job.cash??cash)+bonus.price)*fraction*q*scale*bonus.pay)}
+    money:key==='cook'?0-ingredients(s,fraction).cash:amount}
 }
 export function gains(s,key) {
   const q=quality(s,key)
@@ -137,6 +145,7 @@ export function tick(s,ms,mode="") {
         s.reminder=null
         if(!s.mind.satisfied)return 'Время для желания'
       }
+      if(!s.elapsed&&s.market.pause&&treatChoice(s)?.buy)return 'Миша собирается потратиться'
       const reason=pauseReason(s,mode)
       if(reason)return reason
     }
@@ -150,7 +159,10 @@ export function previewAction(s,k){
   const p=structuredClone(s.mind)
   const d=effects(s,k)
   const emotion=feelings(s,p,[[k,1]],1,k!==(s.drift?.to??s.auto),quality(s,k))
-  return {...d,mood:clamp(s.mood+d.mood+emotion.mood)-s.mood,stress:emotion.stress}
+  const item=treatChoice(s)?.buy?todaysTreat(s):null
+  return {...d,money:d.money-(item?.price||0),
+    mood:clamp(s.mood+d.mood+emotion.mood+(item?.mood||0))-s.mood,
+    stress:clamp(p.stress-(item?.relief||0))-s.mind.stress}
 }
 function finish(s) {
   const duration=span(s)
@@ -158,8 +170,13 @@ function finish(s) {
   const chunks=Object.entries(s.parts).sort((a,b)=>b[1]-a[1]||bonus(b[0])-bonus(a[0]))
   const key=chunks[0][0]
   const delta={money:0,mood:0,energy:0}
+  let used=0
   for(const [k,ms] of chunks) {
     const d=effects(s,k,ms/duration)
+    if(k==='cook'){
+      used=ingredients(s,ms/duration).used
+      s.market.stock-=used
+    }
     for(const prop in delta) delta[prop]+=d[prop]
   }
   const q=quality(s,key)
@@ -170,6 +187,12 @@ function finish(s) {
   const order=useHome(s.home,s.place,{chunks,duration,minutes:minutesIn(s),effort:quality(s,'tidy')})
   const emotion=feelings(s,s.mind,chunks,duration,changed,q)
   if(emotion.fulfilled)s.reminder=null
+  const treat=settleTreat(s)
+  if(treat){
+    delta.money-=treat.price
+    delta.mood+=treat.mood
+    s.mind.stress=clamp(s.mind.stress-treat.relief)
+  }
   delta.mood+=emotion.mood
   const stage=recordStage(s.vitals,s.day,s.i,minutesIn(s),chunks,duration,sportQuality)
   s.money+=delta.money
@@ -188,7 +211,7 @@ function finish(s) {
     pay:isShift(key)?delta.money:0
   })
   if(changed)s.changes++
-  s.log.push({career,order,emotion,stage,key,auto:s.auto,intent:s.intent,chunks,delta,duration,q,sustained,
+  s.log.push({used,treat,career,order,emotion,stage,key,auto:s.auto,intent:s.intent,chunks,delta,duration,q,sustained,
     reason:s.reason,drift:s.drift,changed:!!changed})
   if(s.i<slots.length-1) {
     s.i++
@@ -197,7 +220,7 @@ function finish(s) {
   }
   s.done=true
   const nutrition=settleWeight(s.vitals)
-  s.money-=s.rent
+  s.money-=s.rent+bills(s.day)
   s.body=clamp(s.body-1-(s.energy<20?2:0))
   const trained=s.log.some(row=>row.key==='sport' && row.sustained)
   const practiced=s.log.some(row=>row.changed && row.key===row.intent)
@@ -212,7 +235,7 @@ function finish(s) {
     pay:s.log.reduce((n,r)=>n+(isShift(r.key)?r.delta.money:0),0),
     study:s.skill-s.opening.skill,
     practice:s.log.reduce((n,r)=>n+(r.career?.practice||0),0)}
-  s.history.unshift({workday,home,mind,nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
+  s.history.unshift({finance:statement(s),workday,home,mind,nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
     count:s.log.filter(r=>r.key===r.intent && r.sustained).length})
   s.history.length=Math.min(14,s.history.length)
 }
@@ -241,6 +264,7 @@ function recordStage(v,day,index,minutes,chunks,duration,effort){
 // from today's log. Earlier days have no food records.
 export function upgradeSave(saved){
   const s=structuredClone(saved)
+  if(!s.market)s.market=newMarket()
   if(!s.career){s.career=newCareer(s.skill);s.course=s.career.target}
   if(!s.home){s.home=newHome();s.place=homeSnapshot(s.home)}
   if(!s.mind){

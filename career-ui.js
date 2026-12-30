@@ -55,8 +55,8 @@ export function careersPage(s){
   const lessons=s.plan.flatMap((key,i)=>key==='study'?[stamp(s.nextTimes[i])]:[])
   const note=jobEvent(c)
   return `<div class="pad">
-    <div class="line"><button class="link" data-act="leaveCareer">‹ Назад</button><small>Удалённая работа</small></div>
-    <h1>Карьера</h1>
+    <div class="line"><button class="link" data-act="leaveCareer">‹ Назад</button><button class="link" data-act="budget">Деньги и магазины →</button></div>
+    <h1>Карьера <small>· Удалённая работа</small></h1>
     <section class="position">
       <div class="flex">${jobIcon(id)}<span><small>${job.company}</small><h2>${jobTitle(c)}</h2></span></div>
       ${ratePair(c,id,c.rank)}

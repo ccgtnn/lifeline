@@ -1,3 +1,4 @@
+import {reserved} from './economy.js'
 import {goods,zones,activeItems,comfort,offer} from './home.js'
 import {nextCleaning} from './engine.js'
 import {stamp} from './schedule.js'
@@ -62,7 +63,7 @@ export function itemSheet(s,id){
     <div class="box"><div class="row">На счету <b>${priceLabel(s.money)}</b></div>
     <div class="row">${verbs[q.action]} <b>${priceLabel(q.amount)}</b></div>
     <div class="row">${s.money<q.amount?'Не хватает':'Останется'} <b>${priceLabel(Math.abs(s.money-q.amount))}</b></div></div>
-    ${q.allowed && q.amount && s.money-q.amount<s.rent?'<p class="warm">После покупки денег на сегодняшнюю аренду пока не хватит.</p>':''}
+    ${q.allowed && q.amount && s.money-q.amount<reserved(s)?'<p class="warm">После покупки денег на сегодняшние счета пока не хватит.</p>':''}
     ${q.allowed?`<button class="wide" data-act="confirmHome">${verbs[q.action]}${q.amount?' за '+priceLabel(q.amount):' бесплатно'}</button>`:'<p class="warm">'+(s.done?'Загляни утром.':'Недостаточно денег.')+'</p>'}`:
     '<p class="value">'+(pending?'Установлено. Вступит в силу при следующем использовании.':'Установлено и работает.')+'</p>'}`
 }

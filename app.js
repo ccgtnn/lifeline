@@ -1,3 +1,6 @@
+import {basketOffer,buyBasket,setLimit,toggleTreat,statement} from './economy.js'
+import {foodSupply,basketSheet,marketReceipts,budgetPage,treatPanel,expenseRows} from './economy-ui.js'
+let pendingBasket=null
 import {professions,setGoal,topic,isShift,nextPosition} from './career.js'
 import {careersPage,careerLink,vacancy,jobTitle,jobEvent} from './career-ui.js'
 import {offer,transact,goods} from './home.js'
@@ -30,12 +33,12 @@ const rub=n=>n.toLocaleString('ru-RU')+' ₽'
 const sign=n=>n>0?'+'+n:String(n)
 const row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`
 const tabs=[['sun','Сегодня'],['plan','План'],['user','Герой'],['log','Журнал'],['house','Дом']]
-const key='lifeline-0.6'
+const key='lifeline-0.7'
 const modes=[['','Выкл.'],['drift','Отвлечения'],['plan','Все отклонения']]
 let stopped=''
 let s=create(), tab=0, playing=false, speed=1, resume=false
 try {
-  const data=JSON.parse(localStorage.getItem(key)??localStorage.getItem("lifeline-0.5")??localStorage.getItem("lifeline-0.4")??localStorage.getItem("lifeline-0.3")??localStorage.getItem("lifeline-0.2"))
+  const data=JSON.parse(localStorage.getItem(key)??localStorage.getItem("lifeline-0.6")??localStorage.getItem("lifeline-0.5")??localStorage.getItem("lifeline-0.4")??localStorage.getItem("lifeline-0.3")??localStorage.getItem("lifeline-0.2"))
   if(data && data.plan?.length===slots.length && data.ranking) s=upgradeSave(data)
 } catch { $('#warning').hidden=false }
 function save(){
@@ -237,6 +240,8 @@ function dayView(){
     <p class="quote">${why?'<small>'+why+'</small>':''}«${thought()}»</p>
     ${s.home.clean<25?'<button class="link warm" data-tab="4">Дома беспорядок · '+s.home.clean+'% чистоты →</button>':''}
     ${isShift(s.current)||s.current==='study'?`<button class="jobHint" data-act="career">${s.current==='study'?'Курс · '+professions[s.course].course:jobTitle(s.career)} ›</button>`:''}
+    ${treatPanel(s)}
+    ${keys.includes('cook')?'<button class="jobHint" data-act="budget">'+foodSupply(s)+' · Магазин ›</button>':''}
     <div class="sub"><span>${origin}${['work','slow','sport','study','tidy'].includes(s.current)?' · '+effortName(q):''}</span><span id="partial"></span></div>
     ${sorted.map(option).join('')}
     ${s.day===1 && !s.i?'<p class="note">Миша действует сам. Выбери другой вариант за ✧.</p>':''}
@@ -249,7 +254,7 @@ function option(k) {
   const {energy,mood,money,stress}=previewAction(s,k)
   const item=dish(s.i,k,s.day)
   const desired=!s.mind.satisfied && k===s.mind.wish
-  const detail=item?[item[0],item[1]+' ккал',money+' ₽'].join(' · '):[energy?'Энергия '+sign(energy):'',mood?'настроение '+sign(mood):'',money?sign(money)+' ₽':'',(desired||isShift(k))&&stress?'стресс '+sign(stress):'',k==='sport'?'форма +'+gains(s,k):'',k==='sleep'?'+ '+hours(lengthAt(s.times,s.i))+' сна':'',k==='scroll'&&s.i===10?'хуже сон':'',k==='study'?'курс +'+gains(s,k):''].filter(Boolean).join(' · ')
+  const detail=item?[item[0],item[1]+' ккал',k==='cook'&&!money?'Из запаса':money+' ₽'].join(' · '):[energy?'Энергия '+sign(energy):'',mood?'настроение '+sign(mood):'',money&&isShift(k)?sign(money)+' ₽':'',(desired||isShift(k))&&stress?'стресс '+sign(stress):'',k==='sport'?'форма +'+gains(s,k):'',k==='sleep'?'+ '+hours(lengthAt(s.times,s.i))+' сна':'',k==='scroll'&&s.i===10?'хуже сон':'',k==='study'?'курс +'+gains(s,k):''].filter(Boolean).join(' · ')
   return `<button class="option ${selected?'chosen':''}" data-key="${k}" ${selected||price>s.will+s.pending?'disabled':''}>
     <span><b>${s.drift?.from===k&&!selected?'↩ ':''}${name(k)}${desired?icon('heart'):''}</b><small>${k===s.intent?'<span class="warm">План</span> · ':''}${detail}</small></span>
     <span class="value">${selected?icon('check'):price?price+' '+icon('will'):'Сам'}</span></button>`
@@ -287,27 +292,28 @@ function plan(){
     <p class="note">План сохраняется автоматически и повторяется каждый день. Текущий выбор меняется на экране «Сегодня».</p></div>`
 }
 function lab(){
-  const config={days:30,plan:s.plan,times:s.nextTimes,home:s.home,career:s.career}
+  const config={days:30,plan:s.plan,times:s.nextTimes,home:s.home,career:s.career,market:s.market}
   const a=simulate(config),b=simulate({...config,guide:true})
   for(const result of [a,b]){result.weight=weight(result.weight);result.sleep=hours(result.sleep);result.position=professions[result.job].title+' · '+(result.rank+1)}
   const line=(label,k)=>`<tr><td>${label}</td><td>${a[k]}</td><td>${b[k]}</td></tr>`
   return `<h2>Лаборатория · 30 дней</h2><p>Два Миши с одинакового старта пробуют твой план. Первый живёт сам. Второго направляем в начале каждого этапа, пока хватает ✧.</p>
     <table><tr><th>За месяц</th><th>Сам</th><th>С игроком</th></tr>
-    ${line('Заработано, ₽','pay')}${line('Повышений','promotions')}<tr><td>Профессия и ступень</td><td class="labJob">${a.position}</td><td class="labJob">${b.position}</td></tr>
+    ${line('Заработано, ₽','pay')}${line('Траты, ₽','expenses')}${line('Из них на еду, ₽','food')}${line('На досуг, ₽','fun')}${line('Повышений','promotions')}<tr><td>Профессия и ступень</td><td class="labJob">${a.position}</td><td class="labJob">${b.position}</td></tr>
     ${line('По плану из 330','matched')}${line('С тренировкой, дней','trained')}${line('Отвлечения','interruptions')}${line('Свои идеи','initiatives')}${line('Расход ✧','spent')}${line('Доход за вычетом трат, ₽','net')}${line('Форма в конце','body')}${line('Баллы курсов в конце','skill')}
     ${line('Желаний исполнено','wishesMet')}${line('Стресс в среднем','stress')}${line('Удовольствие в среднем','pleasure')}${line('Выгорание в конце','burnout')}
     ${line('Сон за ночь в среднем','sleep')}${line('Дней с недосыпом','debtDays')}${line('Пропущено приёмов пищи','missed')}${line('Итоговый вес','weight')}${line('Средняя чистота, %','clean')}${line('Уборок','chores')}</table>
-    <p class="note">Один тестовый сценарий. У обоих на старте 15 000 ₽ и вес 86 кг. Расчёт учитывает текущую работу, обучение, твою обстановку и износ, без новых покупок и ремонта. Прогресс твоего Миши не меняется.</p>`
+    <p class="note">Один тестовый сценарий. У обоих на старте 15 000 ₽ и вес 86 кг. Расчёт учитывает текущую работу, обучение, твою обстановку и износ, а также запасы, автозакупку и выбранный лимит с начала новой недели. Без новых покупок для дома и ремонта. Прогресс твоего Миши не меняется.</p>`
 }
 function profile(){
   return `<div class="pad"><h1>Миша, 25 лет</h1>
     <p class="muted">Екатеринбург · Съёмная однушка · ${professions[s.career.job].title}</p>${stats()}
     ${careerLink(s.career)}
+    <button class="summaryFood" data-act="budget">Деньги и магазины <span>${rub(s.money)} ›</span></button>
     <div class="line"><h3>Самочувствие</h3><button class="link" data-act="health">Подробнее →</button></div>${bodyCard()}
     <button class="mindLink" data-act="mind"><b>Что на душе ›</b><span>«${inMind(s.mind)}»</span><small>Стресс ${s.mind.stress} · Мотивация ${s.mind.motivation} · Выгорание ${s.mind.burnout}</small></button>
     <h3>Первая цель</h3><p>${s.goalDay?'Выполнена на '+s.goalDay+'-й день. ':''}Накопить 20 000 ₽ и тренироваться три дня подряд.</p>
     <div class="box">${row('На счету',rub(s.money))}${row('Серия тренировок',s.streak+' из 3')}${row('Физическая форма',s.body+'/100')}${row('Баллы всех курсов',s.skill)}</div>
-    <p class="note">Аренда — ${rub(s.rent)} в день.</p>
+    <p class="note">Аренда — ${rub(s.rent)} в день. Связь — 350 ₽ в неделю.</p>
     <button class="wide" data-act="lab">Лаборатория · сравнить 30 дней</button>
     <h3>Привычки</h3><p class="muted">Чем выше число, тем сильнее привычка. Половины этапа хватает, чтобы закрепить главное действие.</p>
     ${Object.keys(s.habits).sort((a,b)=>s.habits[b]-s.habits[a]).map(k=>row(name(k),s.habits[k]+'/100')).join('')}
@@ -319,8 +325,10 @@ function receipts(entries){
 function journal(){
   return `<div class="pad"><h1>Журнал</h1><h3>День ${s.day}</h3>
     ${s.career.last?`<button class="jobHint" data-act="career">День ${s.career.last.day} · ${jobTitle(s.career.last)} ›</button>`:''}
+    <button class="jobHint" data-act="budget">Выписка за день · ${sign(statement(s).net)} ₽ ›</button>
+    ${s.market.receipts.length?'<div class="box">'+marketReceipts(s)+'</div>':''}
     ${s.home.receipts.length?'<div class="box">'+receipts(s.home.receipts)+'</div>':''}
-    ${s.log.map((r,i)=>row(`<time>${stamp(s.times[i])}</time> · ${taskLabel(i)}${r.career?.study?'<small class="value">'+professions[r.career.course].course+' +'+r.career.study+'</small>':''}${r.career?.pay?'<small class="value">+'+rub(r.career.pay)+' · '+hours(r.career.practice)+' практики</small>':''}${r.emotion?.fulfilled?'<small class="value">Желание исполнилось</small>':''}<small>План · ${name(r.intent)}</small><small>Миша · ${name(r.auto)}</small><small class="warm">${r.reason==='initiative'?'Своя идея':r.reason==='chain'?'Цепочка привычек':''}</small>${r.drift?'<small>Отвлёкся · '+name(r.drift.to)+'</small>':''}<small>${['work','slow','sport','study','tidy'].includes(r.key)?effortName(r.q):''}</small>${r.order?'<small>Чистота '+sign(r.order)+'</small>':''}${r.emotion?.stress?'<small>Стресс '+sign(r.emotion.stress)+'</small>':''}`,r.chunks.map(([k,t])=>`<b>${name(k)}</b><small>${Math.round(t/r.duration*100)}% этапа</small>`).join(''))).join('')||'<p class="muted">После первого этапа здесь появятся план, выбор Миши и результат.</p>'}
+    ${s.log.map((r,i)=>row(`<time>${stamp(s.times[i])}</time> · ${taskLabel(i)}${r.treat?'<small class="warm">'+r.treat.title+(r.treat.price?' · −'+rub(r.treat.price):' · пропустил')+' · '+r.treat.reason+'</small>':''}${r.used?'<small>Из запаса на '+rub(r.used)+'</small>':''}${r.delta.money<0&&!r.treat?'<small>Еда · −'+rub(-r.delta.money)+'</small>':''}${r.career?.study?'<small class="value">'+professions[r.career.course].course+' +'+r.career.study+'</small>':''}${r.career?.pay?'<small class="value">+'+rub(r.career.pay)+' · '+hours(r.career.practice)+' практики</small>':''}${r.emotion?.fulfilled?'<small class="value">Желание исполнилось</small>':''}<small>План · ${name(r.intent)}</small><small>Миша · ${name(r.auto)}</small><small class="warm">${r.reason==='initiative'?'Своя идея':r.reason==='chain'?'Цепочка привычек':''}</small>${r.drift?'<small>Отвлёкся · '+name(r.drift.to)+'</small>':''}<small>${['work','slow','sport','study','tidy'].includes(r.key)?effortName(r.q):''}</small>${r.order?'<small>Чистота '+sign(r.order)+'</small>':''}${r.emotion?.stress?'<small>Стресс '+sign(r.emotion.stress)+'</small>':''}`,r.chunks.map(([k,t])=>`<b>${name(k)}</b><small>${Math.round(t/r.duration*100)}% этапа</small>`).join(''))).join('')||'<p class="muted">После первого этапа здесь появятся план, выбор Миши и результат.</p>'}
     <button class="link" data-act="health">Питание и динамика веса →</button>
     <button class="link" data-act="mind">Эмоциональная память →</button>
     <h3>Последние дни</h3>${s.history.map(h=>row('День '+h.day+' · '+h.count+'/11 по плану'+(h.trained?'<small>Тренировка</small>':'')+(h.mind?'<small>Стресс '+h.mind.stress+' · Выгорание '+h.mind.burnout+'</small>':'')+(h.workday?'<small>'+jobTitle(h.workday)+' · '+rub(h.workday.pay)+'</small>':'')+(h.home?.spent?'<small>На дом · '+rub(h.home.spent)+'</small>':'')+(h.nutrition?'<small>'+weight(h.nutrition.grams)+' · '+h.nutrition.kcal+' ккал</small>':''),sign(h.net)+' ₽')).join('')||'<p class="muted">Первый день ещё идёт.</p>'}</div>`
@@ -330,7 +338,8 @@ function summary(){
   return `<div class="pad"><h1>День ${s.day} закончился</h1>
     <p class="quote">${s.goalDay===s.day?'Первая цель достигнута!':h.mind?inMind(s.mind):'Завтра новый день.'}</p>
     <button class="jobHint" data-act="career">${jobEvent(s.career)||jobTitle(s.career)+' · Карьера'} ›</button>
-    <div class="box">${row('По плану',h.count+' из 11')}${h.workday?row('Заработано',rub(h.workday.pay))+row('Еда',sign(h.net+s.rent+(h.home?.spent||0)-h.workday.pay)+' ₽')+row('Практика',hours(h.workday.practice)):row('Работа и еда',sign(h.net+s.rent+(h.home?.spent||0))+' ₽')}${h.home?.spent?row('На дом','−'+rub(h.home.spent)):''}${row('Аренда','−'+rub(s.rent))}${row('Осталось за день',sign(h.net)+' ₽')}${row('Форма',s.body+' ('+sign(s.body-s.opening.body)+')')}${row('Настроение',s.mood+' ('+sign(s.mood-s.opening.mood)+')')}${row('Практика самосознания',h.changed?'+1 день':'без изменений')}</div>
+    <button class="summaryFood" data-act="budget">Деньги и магазины <span>Выписка ›</span></button>
+    <div class="box">${row('По плану',h.count+' из 11')}${h.finance?row('Заработано',rub(h.finance.pay))+row('Практика',hours(h.workday.practice))+expenseRows(h.finance):h.workday?row('Заработано',rub(h.workday.pay))+row('Еда',sign(h.net+s.rent+(h.home?.spent||0)-h.workday.pay)+' ₽')+row('Практика',hours(h.workday.practice)):row('Работа и еда',sign(h.net+s.rent+(h.home?.spent||0))+' ₽')}${!h.finance&&h.home?.spent?row('На дом','−'+rub(h.home.spent)):''}${!h.finance?row('Аренда','−'+rub(s.rent)):''}${row('Осталось за день',sign(h.net)+' ₽')}${row('Форма',s.body+' ('+sign(s.body-s.opening.body)+')')}${row('Настроение',s.mood+' ('+sign(s.mood-s.opening.mood)+')')}${row('Практика самосознания',h.changed?'+1 день':'без изменений')}</div>
     ${h.mind?`<button class="mindLink" data-act="mind"><b>${h.mind.satisfied?'Исполнилось':'Не успел'} · ${name(h.mind.wish)} ›</b><small>Стресс ${h.mind.stress} · Выгорание ${h.mind.burnout} (${sign(h.mind.change)})</small></button>`:''}
     ${h.home?`<button class="summaryFood" data-tab="4">Дом · чистота ${h.home.clean}% <span>Уют ${h.home.comfort}% ›</span></button>${h.home.stress?'<p class="note">Обстановка дома · стресс '+sign(h.home.stress)+' · настроение '+sign(h.home.mood)+'</p>':''}`:''}
     <button class="summaryFood" data-act="health">Питание · ${h.nutrition.kcal} ккал <span>${weight(h.nutrition.grams)} ›</span></button>
@@ -365,8 +374,8 @@ function show(html){
 function render(){
   $('#day').textContent='День '+s.day
   $('#money').textContent=rub(s.money)
-  $('main').innerHTML=[dayView,plan,profile,journal,()=>homeView(s,homeRoom),()=>careersPage(s)][tab]()
-  $('nav').innerHTML=[0,1,4,2,3].map(i=>`<button data-tab="${i}" class="${(tab===5?2:tab)===i?'on':''}">${icon(tabs[i][0])}${tabs[i][1]}</button>`).join('')
+  $('main').innerHTML=[dayView,plan,profile,journal,()=>homeView(s,homeRoom),()=>careersPage(s),()=>budgetPage(s)][tab]()
+  $('nav').innerHTML=[0,1,4,2,3].map(i=>`<button data-tab="${i}" class="${(tab>=5?2:tab)===i?'on':''}">${icon(tabs[i][0])}${tabs[i][1]}</button>`).join('')
   clock()
 }
 function advance(ms){
@@ -379,6 +388,9 @@ function advance(ms){
 }
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.matches('[data-autofood]'))s.market.auto=el.checked
+  if(el.matches('[data-pausetreat]'))s.market.pause=el.checked
+  if(el.matches('[data-limit]'))setLimit(s.market,Number(el.value))
   if(el.matches('[data-pause]')) {s.pauseMode=el.value;stopped='';$('.alert')?.remove()}
   if(el.matches('[data-slot]'))schedule(s,Number(el.dataset.slot),el.value)
   if(el.matches('[data-boundary]')) {
@@ -387,13 +399,19 @@ document.addEventListener('change',e=>{
   }
   save()
 })
-$('dialog').onclose=()=>{pendingPurchase=null;playing=resume && !document.hidden;render()}
+$('dialog').onclose=()=>{pendingBasket=null;pendingPurchase=null;playing=resume && !document.hidden;render()}
 document.addEventListener('click',e=>{
   const b=e.target.closest('button')
   if(!b)return
   const d=b.dataset
   if(b.id==='close') return $('dialog').close()
   if(d.tab!==undefined) {tab=Number(d.tab);playing=false;scrollTo(0,0)}
+  if(d.basket && tab===6){
+    pendingBasket=basketOffer(s,d.basket)
+    show(basketSheet(s,pendingBasket))
+    $('#close').textContent='Отмена'
+    return
+  }
   if(d.track && tab===5){
     show(vacancy(s.career,d.track))
     $('#close').textContent='Отмена'
@@ -408,8 +426,20 @@ document.addEventListener('click',e=>{
   }
   if(d.key) {intervene(s,d.key);stopped='';scrollTo(0,0)}
   switch(d.act){
+    case 'budget':
+      if(tab<5)previousTab=tab
+      tab=6;playing=false;scrollTo(0,0);break
+    case 'leaveBudget': tab=previousTab;scrollTo(0,0);break
+    case 'confirmBasket':
+      if(!buyBasket(s,pendingBasket))return
+      pendingBasket=null
+      $('dialog').close()
+      break
+    case 'treat':
+      if(toggleTreat(s)&&stopped==='Миша собирается потратиться')stopped=''
+      break
     case 'career':
-      if(tab!==5)previousTab=tab
+      if(tab<5)previousTab=tab
       tab=5;playing=false;scrollTo(0,0);break
     case 'leaveCareer': tab=previousTab;scrollTo(0,0);break
     case 'confirmTrack':
