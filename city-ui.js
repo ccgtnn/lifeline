@@ -1,3 +1,4 @@
+import {localPerson} from './social-ui.js'
 import {places,cityDay,routeFor,outing,remainingEvening} from './city.js'
 import {stamp,span,minutesIn} from './schedule.js'
 import {cost} from './engine.js'
@@ -40,10 +41,12 @@ export function cityPage(s){
   const minutes=now?remainingEvening(s):times[9]-times[8]
   const e=cityDay(day)
   const live=c.trip&&!c.trip.ended
+  const promised=s.i<8&&s.social.invite?.status==='accepted'
   const order=[e.id,...Object.keys(places).filter(id=>id!==e.id)]
   return `<div class="pad town">
     <div class="line"><button class="link" data-act="leaveCity">‹ Назад</button><small>Екатеринбург · ${e.weather}</small></div>
     <h1>${later?'Афиша на завтра':'Сегодня в городе'}</h1>
+    ${promised?'<button class="link" data-act="friends">Встреча с другом · изменить →</button>':''}
     ${c.once?'<p class="value">В плане · '+places[c.once].title+'</p>':''}
     ${live?'<p class="alert">Миша уже вышел · '+places[c.trip.id].title+'</p>':''}
     <div class="sub"><span>Свободный вечер · ${stamp(times[8])}–${stamp(times[9])}</span><b>${minutes} мин</b></div>
@@ -61,7 +64,8 @@ export function cityPage(s){
         ${r.event?'<b class="warm">'+r.event+(later?' · завтра':' · сегодня')+'</b>':''}
         <div class="sub"><span>${p.mode} · ${r.road} мин · ${p.fare?p.fare+' ₽':'бесплатно'}</span><b>${r.stay>=15?r.stay+' мин на месте':''}</b></div>
         ${r.stay>=15?'<small>Энергия '+d.energy+' · настроение +'+d.mood+' · стресс −'+d.calm+'</small>':''}
-        <button class="wide" data-place="${id}" ${reason||now&&chosen?'disabled':''}>${reason||text}</button></div>
+        ${localPerson(s,id,day)}
+        <button class="wide" data-place="${id}" ${promised||reason||now&&chosen?'disabled':''}>${promised?(chosen?'Встреча запланирована':'На вечер уже есть планы'):reason||text}</button></div>
       </article>`
     }).join('')}
     <h3>Обычный распорядок</h3>

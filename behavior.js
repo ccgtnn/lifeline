@@ -1,3 +1,4 @@
+import {people} from './social.js'
 import {homeBias} from './home.js'
 import {motives,strainOf} from './psyche.js'
 import {bodyBias,drag} from './physiology.js'
@@ -47,14 +48,16 @@ export function choose(s,keys) {
     const physical=bodyBias(s.vitals,key)
     // Reuse the evening seed so adding a destination does not reroll other actions.
     const impulse=key==='walk'?(s.seed>>>8)%31-15:roll(s,31)-15
+    let social=key==='chat'&&s.social.lonely>=50?Math.round(s.social.lonely/4):0
     if(key==='walk'){
+      if(s.social.invite?.status==='accepted'&&people[s.social.invite.id].place===s.city.route.id)social=48
       if(s.day%7===6||s.day%7===0)state+=22
       state+=(s.city.route.event?12:0)+(tired?-28:0)+(s.mind.stress>=40?12:0)
       if(s.city.visits[s.city.route.id]===undefined)state+=6
       if(s.city.route.fare&&s.money<2000)state-=20
     }
     return {key,habit,plan,chain,desire,strain,state,impulse,
-      physical,mind,home,score:home+mind.total+physical+habit+plan+state+impulse+chain+desire-strain}
+      physical,mind,home,social,score:social+home+mind.total+physical+habit+plan+state+impulse+chain+desire-strain}
   }).sort((a,b)=>b.score-a.score)
   const best=s.ranking[0]
   s.auto=s.current=best.key

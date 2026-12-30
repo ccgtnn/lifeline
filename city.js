@@ -44,7 +44,7 @@ export function eveningStart(s){
   if(s.city.route.reason&&id!=='park')s.city.route=routeFor(s,'park')
 }
 export function planVisit(s,id){
-  if(s.done||s.i>=8||!Object.hasOwn(places,id))return false
+  if(s.done||s.i>=8||s.social.invite?.status==='accepted'||!Object.hasOwn(places,id))return false
   if(s.city.once===id){s.city.once=null;return true}
   if(routeFor(s,id,s.day,s.times[9]-s.times[8]).reason)return false
   s.city.once=id

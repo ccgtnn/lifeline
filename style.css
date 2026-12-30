@@ -233,3 +233,28 @@ dialog:has([data-act=confirmBasket]) #close{background:var(--panel);color:var(--
 .jobHint svg{width:16px;height:16px}
 .tripLine{font-size:13px;color:var(--a);font-weight:600}
 @media(max-width:345px){.cityChip{right:9px;padding:6px}.wishTag{left:8px;padding-inline:8px}}
+.portrait{display:block;flex:none;width:53px;height:53px;border-radius:50%;background:url(people.webp) var(--face) / 200% 200% no-repeat;box-shadow:0 0 0 2px #92e9cf38}
+.friendLink,.resident{display:flex;align-items:center;gap:12px;text-align:left}
+.friendLink{width:100%;padding:9px 12px;border-radius:15px;background:#1d3637;border:1px solid #345150;margin:8px 0;font-size:14px}
+.friendLink strong{margin-left:auto;font-size:20px;color:var(--a)}
+.friendLink .portrait,.cityBody .portrait{width:38px;height:38px}
+.friendLink small,.resident small,.friendCard>small,.newFriend>small{display:block;font-size:12px;margin-top:3px}
+.friendLink:not(.recap) small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.resident span:nth-child(2){font-weight:650}
+.resident small{font-weight:400}
+.inviteCard,.friendCard{padding:15px;border:1px solid var(--line);border-radius:16px;margin:14px 0}
+.inviteCard{background:linear-gradient(130deg,#244241,#18292e);border-color:#40605a}
+.inviteCard>small,.inviteCard>.link{display:block}
+.inviteCard p{margin:13px 0 8px}
+.answers{display:grid;grid-template-columns:1.2fr 1fr;gap:10px;align-items:center;margin-top:12px}
+.answers .wide{margin:0;min-height:44px}
+.answers .wide:disabled{opacity:.4}
+.friends .track{height:5px;border-radius:6px;margin:6px 0 13px}
+.lonely i{background:var(--warm)}
+.friendLine{font-size:14px;border-left:2px solid #568479;padding-left:10px;margin:14px 0}
+.pickFriend{background:#1e3437;width:100%;border-radius:12px;color:var(--a);font-size:14px;margin-top:12px;font-weight:600}
+.picked{background:#285046;color:#fff}
+.newFriend{border-bottom:1px solid var(--line);padding:11px 0;font-size:14px}
+.newFriend .resident{margin-bottom:5px}
+.newFriend .portrait{width:44px;height:44px}
+.cityBody .resident{margin:12px 0;font-size:14px}

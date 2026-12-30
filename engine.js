@@ -1,3 +1,4 @@
+import {newSocial,considerInvite,socialMorning,socialStage,socialNight,nextCaller} from './social.js'
 import {newCity,routeFor,eveningStart,canLeave,depart,outing,finishVisit,remainingEvening} from './city.js'
 import {newMarket,openMarket,groceryCost,planTreat,todaysTreat,treatChoice,settleTreat,statement,bills} from './economy.js'
 import {newCareer,startWorkday,workTerms,isShift,shiftProgress,recordCareer} from './career.js'
@@ -47,7 +48,7 @@ export const clamp = x => Math.min(100,Math.max(0,x))
 export const cap = s => Math.min(30, 12+Math.floor(s.practice/2))
 export function create(seed=2,{plan,times}={}) {
   const s = {
-    city:newCity(), market:newMarket(), career:newCareer(), home:newHome(), mind:newMind(), vitals:newVitals(), nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
+    social:newSocial(), city:newCity(), market:newMarket(), career:newCareer(), home:newHome(), mind:newMind(), vitals:newVitals(), nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
     will:12, practice:0, skill:0, body:55, rent:800,
     habits:Object.fromEntries(Object.entries(activities).map(([k,a])=>[k,a[6]])),
     plan:['wake','cook','book','work','cook','work','sport','cook','study','chat','sleep'],
@@ -69,6 +70,7 @@ function startDay(s) {
   s.opening = {money:s.money, body:s.body, mood:s.mood, skill:s.skill, will:s.will}
   s.log=[]
   openMarket(s)
+  socialMorning(s)
   begin(s)
 }
 function begin(s) {
@@ -80,6 +82,8 @@ function begin(s) {
   s.place=homeSnapshot(s.home)
   s.intent=s.home.cleanAt===s.i?'tidy':s.plan[s.i]
   if(s.home.cleanAt===s.i)s.home.cleanAt=null
+  considerInvite(s)
+  s.social.caller=nextCaller(s)
   eveningStart(s)
   choose(s,slots[s.i][2])
   planTreat(s)
@@ -151,6 +155,7 @@ export function tick(s,ms,mode="") {
         if(!s.mind.satisfied)return 'Время для желания'
       }
       if(!s.elapsed&&s.market.pause&&treatChoice(s)?.buy)return 'Миша собирается потратиться'
+      if(!s.elapsed&&s.i===8&&s.social.invite?.status==='accepted'&&s.social.pause)return 'Встреча с другом'
       if(!s.elapsed&&s.i===8&&s.city.pause&&s.city.route&&!s.city.route.reason)return 'Вечер в городе'
       const reason=pauseReason(s,mode)
       if(reason)return reason
@@ -229,7 +234,8 @@ function finish(s) {
     pay:isShift(key)?delta.money:0
   })
   if(changed)s.changes++
-  s.log.push({visit,used,treat,career,order,emotion,stage,key,auto:s.auto,intent:s.intent,chunks,delta,duration,q,sustained,
+  const contacts=socialStage(s,key,sustained,visit)
+  s.log.push({contacts,visit,used,treat,career,order,emotion,stage,key,auto:s.auto,intent:s.intent,chunks,delta,duration,q,sustained,
     reason:s.reason,drift:s.drift,changed:!!changed})
   if(s.i<slots.length-1) {
     s.i++
@@ -248,12 +254,13 @@ function finish(s) {
   const home=closeHome(s.home)
   s.mood=clamp(s.mood+home.mood)
   s.mind.stress=clamp(s.mind.stress+home.stress)
+  const social=socialNight(s)
   const mind=closeMind(s.mind,s.vitals.debt,s.money<0)
   const workday={job:s.career.job,rank:s.career.rank,
     pay:s.log.reduce((n,r)=>n+(isShift(r.key)?r.delta.money:0),0),
     study:s.skill-s.opening.skill,
     practice:s.log.reduce((n,r)=>n+(r.career?.practice||0),0)}
-  s.history.unshift({visit:s.log[8].visit||null,finance:statement(s),workday,home,mind,nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
+  s.history.unshift({social,visit:s.log[8].visit||null,finance:statement(s),workday,home,mind,nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
     count:s.log.filter(r=>r.key===r.intent && r.sustained).length})
   s.history.length=Math.min(14,s.history.length)
 }
@@ -282,6 +289,12 @@ function recordStage(v,day,index,minutes,chunks,duration,effort){
 // from today's log. Earlier days have no food records.
 export function upgradeSave(saved){
   const s=structuredClone(saved)
+  if(!s.social){
+    s.social=newSocial()
+    s.social.friends.alex.last=s.day
+    s.social.caller=nextCaller(s)
+    if(!s.done&&s.i<8)socialMorning(s)
+  }
   if(!s.city){
     s.city=newCity()
     s.habits.walk=activities.walk[6]
