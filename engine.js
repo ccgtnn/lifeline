@@ -1,3 +1,4 @@
+import {newCity,routeFor,eveningStart,canLeave,depart,outing,finishVisit,remainingEvening} from './city.js'
 import {newMarket,openMarket,groceryCost,planTreat,todaysTreat,treatChoice,settleTreat,statement,bills} from './economy.js'
 import {newCareer,startWorkday,workTerms,isShift,shiftProgress,recordCareer} from './career.js'
 import {newHome,homeSnapshot,furnishing,useHome,closeHome,bedding} from './home.js'
@@ -7,6 +8,7 @@ import {baseline,span,minutesIn} from './schedule.js'
 import {choose,quality,loseFocus,pauseReason} from './behavior.js'
 export {duration} from './schedule.js'
 export const activities = {
+  walk: ['Выйти в город','Надо хоть немного сменить обстановку.',0,0,0,0,30],
   skip: ['Пропустить еду', 'Уже столько времени? Поем потом…', -12, -4, 0, 2, 12],
   tidy: ['Навести порядок', 'Открою окно и наконец разберу стол.', -5, 7, 0, 3, 22],
   wake: ['Встать и размяться', 'Пока город спит, успею немного размяться.', 3, 4, 0, 0, 30],
@@ -37,7 +39,7 @@ export const slots = [
   ['14:00','Второй заказ',shift],
   ['18:00','После работы',free],
   ['19:00','Ужин',meal],
-  ['20:00','Свободный вечер',free],
+  ['20:00','Свободный вечер',[...free,'walk']],
   ['21:30','Время для себя',free],
   ['22:30','Перед сном',['sleep','book','scroll']]
 ]
@@ -45,7 +47,7 @@ export const clamp = x => Math.min(100,Math.max(0,x))
 export const cap = s => Math.min(30, 12+Math.floor(s.practice/2))
 export function create(seed=2,{plan,times}={}) {
   const s = {
-    market:newMarket(), career:newCareer(), home:newHome(), mind:newMind(), vitals:newVitals(), nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
+    city:newCity(), market:newMarket(), career:newCareer(), home:newHome(), mind:newMind(), vitals:newVitals(), nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
     will:12, practice:0, skill:0, body:55, rent:800,
     habits:Object.fromEntries(Object.entries(activities).map(([k,a])=>[k,a[6]])),
     plan:['wake','cook','book','work','cook','work','sport','cook','study','chat','sleep'],
@@ -58,6 +60,7 @@ export function create(seed=2,{plan,times}={}) {
 }
 function startDay(s) {
   s.times=[...s.nextTimes]
+  s.city.trip=null
   s.reminder=null
   s.home.receipts=[]
   s.home.cleanAt=null
@@ -77,6 +80,7 @@ function begin(s) {
   s.place=homeSnapshot(s.home)
   s.intent=s.home.cleanAt===s.i?'tidy':s.plan[s.i]
   if(s.home.cleanAt===s.i)s.home.cleanAt=null
+  eveningStart(s)
   choose(s,slots[s.i][2])
   planTreat(s)
 }
@@ -88,7 +92,7 @@ export function cost(s,key) {
   return Math.max(1,Math.ceil((s.ranking[0].score-alt.score)/10))
 }
 export function intervene(s,key) {
-  if(s.done || !slots[s.i][2].includes(key)) return false
+  if(s.done || !slots[s.i][2].includes(key) || (key==='walk'&&(!canLeave(s)||!s.ranking.some(a=>a.key==='walk')))) return false
   const price=cost(s,key)
   if(key===s.current) return true
   if(price>s.will+s.pending) return false
@@ -129,6 +133,7 @@ export function tick(s,ms,mode="") {
   if(s.done || !Number.isFinite(ms) || ms<=0) return
   s.pending=0
   while(ms>0 && !s.done) {
+    depart(s)
     const size=span(s)
     const boundary=s.checked?size:Math.round(size*.4)
     const part=Math.min(boundary-s.elapsed,ms)
@@ -146,6 +151,7 @@ export function tick(s,ms,mode="") {
         if(!s.mind.satisfied)return 'Время для желания'
       }
       if(!s.elapsed&&s.market.pause&&treatChoice(s)?.buy)return 'Миша собирается потратиться'
+      if(!s.elapsed&&s.i===8&&s.city.pause&&s.city.route&&!s.city.route.reason)return 'Вечер в городе'
       const reason=pauseReason(s,mode)
       if(reason)return reason
     }
@@ -159,6 +165,10 @@ export function previewAction(s,k){
   const p=structuredClone(s.mind)
   const d=effects(s,k)
   const emotion=feelings(s,p,[[k,1]],1,k!==(s.drift?.to??s.auto),quality(s,k))
+  if(k==='walk'&&s.city.route){
+    const r=outing(s.city.trip||s.city.route,s.city.trip?minutesIn(s)-Math.round(s.city.trip.start*minutesIn(s)/span(s)):remainingEvening(s))
+    return {money:s.city.trip?0:-r.fare,energy:r.energy,mood:clamp(s.mood+r.mood+emotion.mood)-s.mood,stress:clamp(p.stress-r.calm)-s.mind.stress}
+  }
   const item=treatChoice(s)?.buy?todaysTreat(s):null
   return {...d,money:d.money-(item?.price||0),
     mood:clamp(s.mood+d.mood+emotion.mood+(item?.mood||0))-s.mood,
@@ -187,6 +197,13 @@ function finish(s) {
   const order=useHome(s.home,s.place,{chunks,duration,minutes:minutesIn(s),effort:quality(s,'tidy')})
   const emotion=feelings(s,s.mind,chunks,duration,changed,q)
   if(emotion.fulfilled)s.reminder=null
+  const visit=finishVisit(s,duration)
+  if(visit){
+    delta.energy+=visit.energy
+    delta.mood+=visit.mood
+    emotion.stress-=Math.min(visit.calm,s.mind.stress)
+    s.mind.stress=clamp(s.mind.stress-visit.calm)
+  }
   const treat=settleTreat(s)
   if(treat){
     delta.money-=treat.price
@@ -196,6 +213,7 @@ function finish(s) {
   delta.mood+=emotion.mood
   const stage=recordStage(s.vitals,s.day,s.i,minutesIn(s),chunks,duration,sportQuality)
   s.money+=delta.money
+  if(visit)delta.money-=visit.fare // charged on departure
   s.mood=clamp(s.mood+delta.mood)
   s.energy=clamp(s.energy+delta.energy)
   // Only a sustained action trains a habit.
@@ -211,7 +229,7 @@ function finish(s) {
     pay:isShift(key)?delta.money:0
   })
   if(changed)s.changes++
-  s.log.push({used,treat,career,order,emotion,stage,key,auto:s.auto,intent:s.intent,chunks,delta,duration,q,sustained,
+  s.log.push({visit,used,treat,career,order,emotion,stage,key,auto:s.auto,intent:s.intent,chunks,delta,duration,q,sustained,
     reason:s.reason,drift:s.drift,changed:!!changed})
   if(s.i<slots.length-1) {
     s.i++
@@ -235,7 +253,7 @@ function finish(s) {
     pay:s.log.reduce((n,r)=>n+(isShift(r.key)?r.delta.money:0),0),
     study:s.skill-s.opening.skill,
     practice:s.log.reduce((n,r)=>n+(r.career?.practice||0),0)}
-  s.history.unshift({finance:statement(s),workday,home,mind,nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
+  s.history.unshift({visit:s.log[8].visit||null,finance:statement(s),workday,home,mind,nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
     count:s.log.filter(r=>r.key===r.intent && r.sustained).length})
   s.history.length=Math.min(14,s.history.length)
 }
@@ -264,6 +282,10 @@ function recordStage(v,day,index,minutes,chunks,duration,effort){
 // from today's log. Earlier days have no food records.
 export function upgradeSave(saved){
   const s=structuredClone(saved)
+  if(!s.city){
+    s.city=newCity()
+    s.habits.walk=activities.walk[6]
+  }
   if(!s.market)s.market=newMarket()
   if(!s.career){s.career=newCareer(s.skill);s.course=s.career.target}
   if(!s.home){s.home=newHome();s.place=homeSnapshot(s.home)}
@@ -296,4 +318,16 @@ export function nextCleaning(s){
 export function planCleaning(s){
   const i=nextCleaning(s)
   s.home.cleanAt=i<0 || s.home.cleanAt===i?null:i
+}
+
+// Route selection is free. Changing Misha's activity uses the usual will cost.
+export function leaveNow(s,id){
+  if(s.done||s.i!==8||s.city.trip||!s.city.route)return false
+  const route=routeFor(s,id,s.day,remainingEvening(s))
+  if(!route||route.reason)return false
+  const old=s.city.route
+  s.city.route=route
+  if(intervene(s,'walk'))return true
+  s.city.route=old
+  return false
 }

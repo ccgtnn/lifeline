@@ -34,7 +34,7 @@ export function marketReceipts(s){
   return s.market.receipts.map(r=>entry((r.automatic?'Автозакупка':'Продукты')+' · '+baskets[r.id].portions+' порц.','−'+priceText(r.price))).join('')
 }
 export function expenseRows(f){
-  return [['Еда без запаса',f.food],['Продукты в запас',f.baskets],['Досуг',f.fun],['Дом и ремонт',f.home],['Аренда',f.rent],['Связь и интернет',f.phone]]
+  return [['Еда без запаса',f.food],['Продукты в запас',f.baskets],['Досуг',f.fun],['Проезд',f.travel],['Дом и ремонт',f.home],['Аренда',f.rent],['Связь и интернет',f.phone]]
     .filter(([,n])=>n).map(([title,n])=>entry(title,'−'+priceText(n))).join('')
 }
 function moneyHistory(s){

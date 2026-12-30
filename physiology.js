@@ -56,6 +56,7 @@ export function settleStage(v,{index,minutes,shares,effort,day=1}){
       fill+=item[2]*f
       if(calories)meals.push({title:item[0],kcal:calories})
     }
+    if(key==='walk')burn+=1.3*t
     if(key==='sport'){burn+=5*t*effort;load+=.97*t*effort}
     if(key==='tidy'||key==='wake')burn+=1.6*t
     if(key==='rest')load-=t*.3

@@ -1,7 +1,7 @@
 // Fictional game model. No clock, random calls, UI or storage in this module.
 const meter = n => Math.max(0,Math.min(100,Math.round(n)))
 const demanding = ['work','study','sport','tidy']
-const breaks = ['rest','chat','book','sport']
+const breaks = ['walk','rest','chat','book','sport']
 const variety = [...breaks,'scroll','study','tidy']
 const pressure = {work:13,slow:6,stall:9,study:4,tidy:-3,chat:-13,rest:-12,
   book:-8,sport:-7,scroll:-4,skip:4,sleep:-5,order:-2,cook:-1}

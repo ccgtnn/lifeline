@@ -30,7 +30,7 @@ export function choose(s,keys) {
     const ideas=['sport','chat','study','tidy'].filter(k=>k!==s.intent)
     initiative=ideas[roll(s,ideas.length)]
   }
-  s.ranking=keys.map(key=>{
+  s.ranking=keys.filter(k=>k!=='walk'||(s.city.route&&!s.city.route.reason)).map(key=>{
     const habit=s.habits[key]
     const plan=key===s.intent ? 18 : 0
     const chain=links[previous]?.[key]||0
@@ -45,7 +45,14 @@ export function choose(s,keys) {
     const mind=motives(s.mind,key,s.day)
     const home=homeBias(s.place,key)
     const physical=bodyBias(s.vitals,key)
-    const impulse=roll(s,31)-15
+    // Reuse the evening seed so adding a destination does not reroll other actions.
+    const impulse=key==='walk'?(s.seed>>>8)%31-15:roll(s,31)-15
+    if(key==='walk'){
+      if(s.day%7===6||s.day%7===0)state+=22
+      state+=(s.city.route.event?12:0)+(tired?-28:0)+(s.mind.stress>=40?12:0)
+      if(s.city.visits[s.city.route.id]===undefined)state+=6
+      if(s.city.route.fare&&s.money<2000)state-=20
+    }
     return {key,habit,plan,chain,desire,strain,state,impulse,
       physical,mind,home,score:home+mind.total+physical+habit+plan+state+impulse+chain+desire-strain}
   }).sort((a,b)=>b.score-a.score)

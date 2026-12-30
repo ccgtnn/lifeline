@@ -5,9 +5,13 @@ import {create,intervene,tick,tomorrow} from './engine.js'
 import {span} from './schedule.js'
 
 // Scenario inputs are copied. No access to the live state, timers or storage.
-export function simulate({seed=2,days=30,plan,times,home,career,market,guide=false}={}) {
+export function simulate({seed=2,days=30,plan,times,home,career,market,city,guide=false}={}) {
   if(!Number.isInteger(days) || days<1 || days>365)throw RangeError('1–365 дней')
   const s=create(seed,{plan,times})
+  if(city){
+    s.city.favorite=city.favorite
+    s.city.visits=structuredClone(city.visits)
+  }
   if(market){
     s.market=structuredClone(market)
     s.market.pause=false
@@ -25,7 +29,7 @@ export function simulate({seed=2,days=30,plan,times,home,career,market,guide=fal
     s.home.cleanAt=null
     s.place=homeSnapshot(s.home)
   }
-  let pay=0,promotions=0,food=0,fun=0,expenses=0
+  let visits=0,travel=0,pay=0,promotions=0,food=0,fun=0,expenses=0
   let clean=0,chores=0
   let stress=0,pleasure=0,wishesMet=0,minutes=0,missed=0,debtDays=0,trained=0,interruptions=0,matched=0,spent=0,initiatives=0
   for(let i=0;i<days;i++){
@@ -35,6 +39,8 @@ export function simulate({seed=2,days=30,plan,times,home,career,market,guide=fal
       tick(s,span(s))
     }
     const h=s.history[0]
+    visits+=Number(!!h.visit?.success)
+    travel+=h.finance.travel
     pay+=h.workday.pay
     food+=h.finance.food+h.finance.baskets
     fun+=h.finance.fun
@@ -55,5 +61,5 @@ export function simulate({seed=2,days=30,plan,times,home,career,market,guide=fal
     initiatives+=s.log.filter(r=>r.reason==='initiative').length
     spent+=s.opening.will-s.will
   }
-  return {food,fun,expenses,pay,promotions,job:s.career.job,rank:s.career.rank,clean:Math.round(clean/days),chores,stress:Math.round(stress/days),pleasure:Math.round(pleasure/days),wishesMet,burnout:s.mind.burnout,sleep:Math.round(minutes/days),missed,debtDays,weight:s.vitals.grams,trained,interruptions,matched,spent,initiatives,net:s.money-15000,body:s.body,skill:s.skill}
+  return {visits,travel,food,fun,expenses,pay,promotions,job:s.career.job,rank:s.career.rank,clean:Math.round(clean/days),chores,stress:Math.round(stress/days),pleasure:Math.round(pleasure/days),wishesMet,burnout:s.mind.burnout,sleep:Math.round(minutes/days),missed,debtDays,weight:s.vitals.grams,trained,interruptions,matched,spent,initiatives,net:s.money-15000,body:s.body,skill:s.skill}
 }

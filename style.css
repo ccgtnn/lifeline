@@ -216,3 +216,20 @@ header span{white-space:nowrap}
 .bars i+i{background:var(--warm)}
 dialog:has([data-act=confirmBasket]) #close{background:var(--panel);color:var(--fg);border:1px solid #44565a}
 @media(max-width:370px){header strong svg{display:none}.workLink{width:40px}.budget .sub{flex-wrap:wrap}.shop{padding:12px}.shop .pauseMode{gap:3px}.impulse{padding:6px}.impulseText,.decide{font-size:12px}}
+.cityChip{position:absolute;right:14px;top:12px;display:flex;gap:7px;align-items:center;background:#0e1b20de;border-radius:14px;padding:7px 12px;text-align:left;font-size:13px;font-weight:650;border:1px solid #daeaff36}
+.cityChip svg,.town h1+div b,.jobHint svg{color:var(--a)}
+.cityChip small{display:block;font-weight:400;font-size:11px}
+.cityPhoto,.scene.outside:before{background-image:url(city.webp);background-size:200% 200%;background-position:var(--pos);background-repeat:no-repeat}
+.cityPhoto{aspect-ratio:1.5;position:relative}
+.destination{border-radius:17px;overflow:hidden;background:var(--panel);margin:12px 0 18px;border:1px solid var(--line)}
+.cityPhoto div{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:end;padding:14px;background:linear-gradient(transparent 44%,#08161af7)}
+.cityPhoto small{color:#e3edec}
+.cityBody{padding:12px 14px 14px}
+.cityBody b{font-size:14px}
+.cityBody .sub{margin:6px 0;flex-wrap:wrap}
+.cityBody .wide{margin-top:10px;min-height:44px}
+.cityBody .wide:disabled{background:#334549;color:#c2d1d0}
+.town .pauseMode select{max-width:60%}
+.jobHint svg{width:16px;height:16px}
+.tripLine{font-size:13px;color:var(--a);font-weight:600}
+@media(max-width:345px){.cityChip{right:9px;padding:6px}.wishTag{left:8px;padding-inline:8px}}
