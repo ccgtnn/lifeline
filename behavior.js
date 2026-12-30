@@ -1,3 +1,4 @@
+import {homeBias} from './home.js'
 import {motives,strainOf} from './psyche.js'
 import {bodyBias,drag} from './physiology.js'
 // All randomness lives in the state. The UI and the lab never roll dice.
@@ -42,10 +43,11 @@ export function choose(s,keys) {
     if(s.money<2000 && ['work','snack'].includes(key)) state+=27
     if(key==='order' && s.money<2000) state-=40
     const mind=motives(s.mind,key,s.day)
+    const home=homeBias(s.place,key)
     const physical=bodyBias(s.vitals,key)
     const impulse=roll(s,31)-15
     return {key,habit,plan,chain,desire,strain,state,impulse,
-      physical,mind,score:mind.total+physical+habit+plan+state+impulse+chain+desire-strain}
+      physical,mind,home,score:home+mind.total+physical+habit+plan+state+impulse+chain+desire-strain}
   }).sort((a,b)=>b.score-a.score)
   const best=s.ranking[0]
   s.auto=s.current=best.key

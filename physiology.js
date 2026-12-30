@@ -84,13 +84,13 @@ export function settleWeight(v){
   v.grams=Math.max(55000,Math.min(145000,start+Math.round(Math.max(-1200,Math.min(1200,balance))/8)))
   return {grams:v.grams,change:v.grams-start,kcal:v.kcal,spent,balance,missed:v.missed,lowFood:v.lowFood}
 }
-export function nightForecast(v,endTime,wakeTime,energy){
+export function nightForecast(v,endTime,wakeTime,energy,bed={}){
   const night=1440-endTime+wakeTime+v.early
-  const quality=100-Math.min(15,Math.round(v.screen*.35))-(v.satiety<12?6:0)
+  const quality=limit(100-Math.min(15,Math.round(v.screen*.35))-(v.satiety<12?6:0)+(bed.quality||0))
   const effective=Math.round(night*quality/100)
   const debt=limit(Math.round(v.debt*.8)+465-effective,480)
-  const load=limit(v.load-Math.round(effective/13))
-  const morning=limit(Math.round(energy*.36+Math.min(72,effective*.133)-debt*.055-load*.1))
+  const load=limit(v.load-Math.round(effective/13)-(bed.recovery||0))
+  const morning=limit(Math.round(energy*.36+(bed.energy||0)+Math.min(72,effective*.133)-debt*.055-load*.1))
   return {night,quality,debt,load,morning}
 }
 export function afterNight(v,forecast){

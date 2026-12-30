@@ -1,10 +1,15 @@
+import {offer,transact,goods} from './home.js'
+import {planCleaning} from './engine.js'
+import {homeView,itemSheet,homeGuide} from './home-ui.js'
 import {remember} from './psyche.js'
 import {dish,condition} from './physiology.js'
 import {previewAction,wishSlot,toggleReminder,previewNight,upgradeSave,create,cap,slots,activities,intervene,schedule,tick,tomorrow,cost,effects,gains} from './engine.js'
 import {nowAt,stamp,span,end,lengthAt,moveBoundary,clockLimits} from './schedule.js'
 import {quality,effortName,pauseReason} from './behavior.js'
 import {simulate} from './lab.js'
+let homeRoom='bed', pendingPurchase=null
 const icons={
+  house:'M2 11 12 3l10 8m-18-1v11h6v-7h4v7h6V10',
   heart:'M20.8 4.7a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8l8.8 8.6 8.8-8.6a5.5 5.5 0 0 0 0-7.8Z',
   sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5 M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
   plan:'M5 5h14q2 0 2 2v13H3V7q0-2 2-2M7 3v4m10-4v4M3 10h18M7 14h3m4 0h3M7 17h3',
@@ -22,13 +27,13 @@ const name=k=>activities[k][0]
 const rub=n=>n.toLocaleString('ru-RU')+' ₽'
 const sign=n=>n>0?'+'+n:String(n)
 const row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`
-const tabs=[['sun','Сегодня'],['plan','План'],['user','Герой'],['log','Журнал']]
-const key='lifeline-0.4'
+const tabs=[['sun','Сегодня'],['plan','План'],['user','Герой'],['log','Журнал'],['house','Дом']]
+const key='lifeline-0.5'
 const modes=[['','Выкл.'],['drift','Отвлечения'],['plan','Все отклонения']]
 let stopped=''
 let s=create(), tab=0, playing=false, speed=1, resume=false
 try {
-  const data=JSON.parse(localStorage.getItem(key)??localStorage.getItem("lifeline-0.3")??localStorage.getItem("lifeline-0.2"))
+  const data=JSON.parse(localStorage.getItem(key)??localStorage.getItem("lifeline-0.4")??localStorage.getItem("lifeline-0.3")??localStorage.getItem("lifeline-0.2"))
   if(data && data.plan?.length===slots.length && data.ranking) s=upgradeSave(data)
 } catch { $('#warning').hidden=false }
 function save(){
@@ -173,6 +178,9 @@ function mindView(){
 }
 
 function thought(){
+  if(s.current==='tidy' && s.home.clean<45)return 'Всё, пора разобрать этот завал. С чего бы начать?'
+  if(s.current==='work' && s.place.items.includes('monitor'))return 'На одном экране заказ, на другом все материалы. Вот так удобнее.'
+  if(s.current==='cook' && s.place.items.includes('cooker'))return 'Пока мультиварка готовит, успею немного передохнуть.'
   const p=s.mind, k=s.current
   if(!p.satisfied && p.wish===k)return wishThoughts[k]
   if(k==='scroll' && p.recent.scroll>=.9)return 'Опять те же ролики. Даже не помню, зачем открыл ленту.'
@@ -215,6 +223,7 @@ function dayView(){
     <div class="line"><button class="feeling" data-act="health"><b>Миша</b> <span>${physicalNote()} ›</span></button><button class="link" data-act="why">${icon('info')}Почему так?</button></div>
     ${stopped?'<div class="alert">Автопауза · '+stopped+'</div>':''}
     <p class="quote">${why?'<small>'+why+'</small>':''}«${thought()}»</p>
+    ${s.home.clean<25?'<button class="link warm" data-tab="4">Дома беспорядок · '+s.home.clean+'% чистоты →</button>':''}
     <div class="sub"><span>${origin}${['work','slow','sport','study','tidy'].includes(s.current)?' · '+effortName(q):''}</span><span id="partial"></span></div>
     ${sorted.map(option).join('')}
     ${s.day===1 && !s.i?'<p class="note">Миша действует сам. Выбери другой вариант за ✧.</p>':''}
@@ -251,6 +260,7 @@ function plan(){
   return `<div class="pad"><h1>План дня</h1>
     ${pauseSelect()}
     <p class="note">«Отвлечения» останавливают время, когда Миша бросает дело. «Все отклонения» также ловят выбор вне плана в начале этапа.</p>
+    ${s.home.cleanAt!=null?'<button class="link" data-tab="4">Сегодня уборка в '+stamp(s.times[s.home.cleanAt])+' · изменить →</button>':''}
     <h3>Распорядок на завтра</h3>
     <p class="note">Сдвигай начало с шагом 15 минут. Соседние занятия изменят длительность. Время меняется с завтрашнего дня, выбор будущих занятий действует уже сегодня.</p>
     ${slots.map(([,title,keys],i)=>`<div class="slot">
@@ -262,7 +272,7 @@ function plan(){
     <p class="note">План сохраняется автоматически и повторяется каждый день. Текущий выбор меняется на экране «Сегодня».</p></div>`
 }
 function lab(){
-  const config={days:30,plan:s.plan,times:s.nextTimes}
+  const config={days:30,plan:s.plan,times:s.nextTimes,home:s.home}
   const a=simulate(config),b=simulate({...config,guide:true})
   for(const result of [a,b]){result.weight=weight(result.weight);result.sleep=hours(result.sleep)}
   const line=(label,k)=>`<tr><td>${label}</td><td>${a[k]}</td><td>${b[k]}</td></tr>`
@@ -270,8 +280,8 @@ function lab(){
     <table><tr><th>За месяц</th><th>Сам</th><th>С игроком</th></tr>
     ${line('По плану из 330','matched')}${line('С тренировкой, дней','trained')}${line('Отвлечения','interruptions')}${line('Свои идеи','initiatives')}${line('Расход ✧','spent')}${line('Доход за вычетом трат, ₽','net')}${line('Форма в конце','body')}${line('Навык в конце','skill')}
     ${line('Желаний исполнено','wishesMet')}${line('Стресс в среднем','stress')}${line('Удовольствие в среднем','pleasure')}${line('Выгорание в конце','burnout')}
-    ${line('Сон за ночь в среднем','sleep')}${line('Дней с недосыпом','debtDays')}${line('Пропущено приёмов пищи','missed')}${line('Итоговый вес','weight')}</table>
-    <p class="note">Один тестовый сценарий. У обоих на старте 15 000 ₽ и вес 86 кг. Прогресс твоего Миши не меняется.</p>`
+    ${line('Сон за ночь в среднем','sleep')}${line('Дней с недосыпом','debtDays')}${line('Пропущено приёмов пищи','missed')}${line('Итоговый вес','weight')}${line('Средняя чистота, %','clean')}${line('Уборок','chores')}</table>
+    <p class="note">Один тестовый сценарий. У обоих на старте 15 000 ₽ и вес 86 кг. Расчёт учитывает твою обстановку и износ, без новых покупок и ремонта. Прогресс твоего Миши не меняется.</p>`
 }
 function profile(){
   return `<div class="pad"><h1>Миша, 25 лет</h1>
@@ -286,19 +296,24 @@ function profile(){
     ${Object.keys(s.habits).sort((a,b)=>s.habits[b]-s.habits[a]).map(k=>row(name(k),s.habits[k]+'/100')).join('')}
     <button class="link warm" data-act="reset">Начать заново</button></div>`
 }
+function receipts(entries){
+  return entries.map(r=>row(goods[r.id].title+'<small>'+(r.action==='repair'?'Ремонт':'Покупка')+'</small>','−'+rub(r.amount))).join('')
+}
 function journal(){
   return `<div class="pad"><h1>Журнал</h1><h3>День ${s.day}</h3>
-    ${s.log.map((r,i)=>row(`<time>${stamp(s.times[i])}</time> · ${slots[i][1]}${r.emotion?.fulfilled?'<small class="value">Желание исполнилось</small>':''}<small>План · ${name(r.intent)}</small><small>Миша · ${name(r.auto)}</small><small class="warm">${r.reason==='initiative'?'Своя идея':r.reason==='chain'?'Цепочка привычек':''}</small>${r.drift?'<small>Отвлёкся · '+name(r.drift.to)+'</small>':''}<small>${['work','slow','sport','study','tidy'].includes(r.key)?effortName(r.q):''}</small>${r.emotion?.stress?'<small>Стресс '+sign(r.emotion.stress)+'</small>':''}`,r.chunks.map(([k,t])=>`<b>${name(k)}</b><small>${Math.round(t/r.duration*100)}% этапа</small>`).join(''))).join('')||'<p class="muted">После первого этапа здесь появятся план, выбор Миши и результат.</p>'}
+    ${s.home.receipts.length?'<div class="box">'+receipts(s.home.receipts)+'</div>':''}
+    ${s.log.map((r,i)=>row(`<time>${stamp(s.times[i])}</time> · ${slots[i][1]}${r.emotion?.fulfilled?'<small class="value">Желание исполнилось</small>':''}<small>План · ${name(r.intent)}</small><small>Миша · ${name(r.auto)}</small><small class="warm">${r.reason==='initiative'?'Своя идея':r.reason==='chain'?'Цепочка привычек':''}</small>${r.drift?'<small>Отвлёкся · '+name(r.drift.to)+'</small>':''}<small>${['work','slow','sport','study','tidy'].includes(r.key)?effortName(r.q):''}</small>${r.order?'<small>Чистота '+sign(r.order)+'</small>':''}${r.emotion?.stress?'<small>Стресс '+sign(r.emotion.stress)+'</small>':''}`,r.chunks.map(([k,t])=>`<b>${name(k)}</b><small>${Math.round(t/r.duration*100)}% этапа</small>`).join(''))).join('')||'<p class="muted">После первого этапа здесь появятся план, выбор Миши и результат.</p>'}
     <button class="link" data-act="health">Питание и динамика веса →</button>
     <button class="link" data-act="mind">Эмоциональная память →</button>
-    <h3>Последние дни</h3>${s.history.map(h=>row('День '+h.day+' · '+h.count+'/11 по плану'+(h.trained?'<small>Тренировка</small>':'')+(h.mind?'<small>Стресс '+h.mind.stress+' · Выгорание '+h.mind.burnout+'</small>':'')+(h.nutrition?'<small>'+weight(h.nutrition.grams)+' · '+h.nutrition.kcal+' ккал</small>':''),sign(h.net)+' ₽')).join('')||'<p class="muted">Первый день ещё идёт.</p>'}</div>`
+    <h3>Последние дни</h3>${s.history.map(h=>row('День '+h.day+' · '+h.count+'/11 по плану'+(h.trained?'<small>Тренировка</small>':'')+(h.mind?'<small>Стресс '+h.mind.stress+' · Выгорание '+h.mind.burnout+'</small>':'')+(h.home?.spent?'<small>На дом · '+rub(h.home.spent)+'</small>':'')+(h.nutrition?'<small>'+weight(h.nutrition.grams)+' · '+h.nutrition.kcal+' ккал</small>':''),sign(h.net)+' ₽')).join('')||'<p class="muted">Первый день ещё идёт.</p>'}</div>`
 }
 function summary(){
   const h=s.history[0]
   return `<div class="pad"><h1>День ${s.day} закончился</h1>
     <p class="quote">${s.goalDay===s.day?'Первая цель достигнута!':h.mind?inMind(s.mind):'Завтра новый день.'}</p>
-    <div class="box">${row('По плану',h.count+' из 11')}${row('Заказы и еда',sign(h.net+s.rent)+' ₽')}${row('Аренда','−'+rub(s.rent))}${row('Осталось за день',sign(h.net)+' ₽')}${row('Форма',s.body+' ('+sign(s.body-s.opening.body)+')')}${row('Настроение',s.mood+' ('+sign(s.mood-s.opening.mood)+')')}${row('Практика самосознания',h.changed?'+1 день':'без изменений')}</div>
+    <div class="box">${row('По плану',h.count+' из 11')}${row('Заказы и еда',sign(h.net+s.rent+(h.home?.spent||0))+' ₽')}${h.home?.spent?row('На дом','−'+rub(h.home.spent)):''}${row('Аренда','−'+rub(s.rent))}${row('Осталось за день',sign(h.net)+' ₽')}${row('Форма',s.body+' ('+sign(s.body-s.opening.body)+')')}${row('Настроение',s.mood+' ('+sign(s.mood-s.opening.mood)+')')}${row('Практика самосознания',h.changed?'+1 день':'без изменений')}</div>
     ${h.mind?`<button class="mindLink" data-act="mind"><b>${h.mind.satisfied?'Исполнилось':'Не успел'} · ${name(h.mind.wish)} ›</b><small>Стресс ${h.mind.stress} · Выгорание ${h.mind.burnout} (${sign(h.mind.change)})</small></button>`:''}
+    ${h.home?`<button class="summaryFood" data-tab="4">Дом · чистота ${h.home.clean}% <span>Уют ${h.home.comfort}% ›</span></button>${h.home.stress?'<p class="note">Обстановка дома · стресс '+sign(h.home.stress)+' · настроение '+sign(h.home.mood)+'</p>':''}`:''}
     <button class="summaryFood" data-act="health">Питание · ${h.nutrition.kcal} ккал <span>${weight(h.nutrition.grams)} ›</span></button>
     ${bedtime()}
     <p class="note">Первая цель · ${rub(s.money)} из 20 000 ₽ и ${s.streak} из 3 дней с тренировкой.</p>
@@ -311,7 +326,7 @@ function explain(){
     ${s.drift?'<p class="warm">Миша отвлёкся. Было «'+name(s.drift.from)+'», стало «'+name(s.drift.to)+'». Вернуть к делу можно за 2 ✧.</p>':''}
     ${s.initiative?'<p>Миша сам захотел попробовать другое занятие. Такие идеи возникают до одного раза в день.</p>':''}
     <p class="muted">Привычки тянут к знакомому. План даёт +18, а усталость, настроение и нехватка денег меняют приоритеты. Недавнее занятие может потянуть за собой следующее. Чем чаще за день меняешь поведение Миши, тем сильнее он сопротивляется непривычным планам.</p>
-    ${s.ranking.map(a=>row(name(a.key)+`<small>Привычка ${a.habit} · план ${sign(a.plan)}<br>Состояние ${sign(a.state)} · порыв ${sign(a.impulse)}${a.mind?.wish?'<br>Желание +'+a.mind.wish:''}${a.mind?.memory?'<br>Воспоминание '+sign(a.mind.memory):''}${a.mind?.feeling?'<br>Эмоции '+sign(a.mind.feeling):''}${a.physical?'<br>Самочувствие '+sign(a.physical):''}${a.chain?'<br>Цепочка +'+a.chain:''}${a.desire?'<br>Своя идея +'+a.desire:''}${a.strain?'<br>Сопротивление −'+a.strain:''}</small>`,'<b>'+a.score+'</b>')).join('')}
+    ${s.ranking.map(a=>row(name(a.key)+`<small>Привычка ${a.habit} · план ${sign(a.plan)}<br>Состояние ${sign(a.state)} · порыв ${sign(a.impulse)}${a.mind?.wish?'<br>Желание +'+a.mind.wish:''}${a.mind?.memory?'<br>Воспоминание '+sign(a.mind.memory):''}${a.mind?.feeling?'<br>Эмоции '+sign(a.mind.feeling):''}${a.home?'<br>Обстановка '+sign(a.home):''}${a.physical?'<br>Самочувствие '+sign(a.physical):''}${a.chain?'<br>Цепочка +'+a.chain:''}${a.desire?'<br>Своя идея +'+a.desire:''}${a.strain?'<br>Сопротивление −'+a.strain:''}</small>`,'<b>'+a.score+'</b>')).join('')}
     <p class="note">Голод, недосып, усталость мышц, энергия, настроение и привычка влияют на качество работы, тренировки, уборки и учёбы. Вполсилы Миша заработает меньше, с отдачей получит больше, но сильнее устанет.</p>
     <p class="note">Каждые 10 баллов разницы стоят 1 ✧ с округлением вверх, минимум 1. Вернуться к решению Миши можно бесплатно. До запуска времени выбор можно поменять без потерь.</p>
     ${dish(s.i,'cook')?'<h3>Если съесть всю порцию</h3>'+['cook','order','snack'].map(k=>{
@@ -321,6 +336,7 @@ function explain(){
     <p class="note">На кнопках указаны эффекты за весь этап без отвлечений. При смене занятия энергия, настроение и деньги делятся по времени. Навык и форма растут за основное занятие от половины этапа.</p>`
 }
 function show(html){
+  $('#close').textContent='Понятно'
   resume=playing
   playing=false
   $('#sheet').innerHTML=html
@@ -330,8 +346,8 @@ function show(html){
 function render(){
   $('#day').textContent='День '+s.day
   $('#money').textContent=rub(s.money)
-  $('main').innerHTML=[dayView,plan,profile,journal][tab]()
-  $('nav').innerHTML=tabs.map(([id,n],i)=>`<button data-tab="${i}" class="${tab===i?'on':''}">${icon(id)}${n}</button>`).join('')
+  $('main').innerHTML=[dayView,plan,profile,journal,()=>homeView(s,homeRoom)][tab]()
+  $('nav').innerHTML=[0,1,4,2,3].map(i=>`<button data-tab="${i}" class="${tab===i?'on':''}">${icon(tabs[i][0])}${tabs[i][1]}</button>`).join('')
   clock()
 }
 function advance(ms){
@@ -352,15 +368,29 @@ document.addEventListener('change',e=>{
   }
   save()
 })
-$('dialog').onclose=()=>{playing=resume && !document.hidden;render()}
+$('dialog').onclose=()=>{pendingPurchase=null;playing=resume && !document.hidden;render()}
 document.addEventListener('click',e=>{
   const b=e.target.closest('button')
   if(!b)return
   const d=b.dataset
   if(b.id==='close') return $('dialog').close()
   if(d.tab!==undefined) {tab=Number(d.tab);playing=false;scrollTo(0,0)}
+  if(d.room)homeRoom=d.room
+  if(d.item){
+    pendingPurchase=offer(s,d.item)
+    show(itemSheet(s,d.item))
+    if(pendingPurchase?.allowed)$('#close').textContent='Отмена'
+    return
+  }
   if(d.key) {intervene(s,d.key);stopped='';scrollTo(0,0)}
   switch(d.act){
+    case 'care': return show(homeGuide())
+    case 'clean': planCleaning(s);break
+    case 'confirmHome':
+      if(!pendingPurchase || !transact(s,pendingPurchase))return
+      pendingPurchase=null
+      $('dialog').close()
+      break
     case 'mind': return show(mindView())
     case 'remind': toggleReminder(s);$('dialog').close();break
     case 'follow':
@@ -380,7 +410,7 @@ document.addEventListener('click',e=>{
     case 'next': return advance(span(s)-s.elapsed)
     case 'tomorrow': tomorrow(s);stopped=pauseReason(s,s.pauseMode);playing=!stopped;scrollTo(0,0);break
     case 'reset': return show('<h2>Начать заново?</h2><p>Текущий прогресс будет удалён.</p><button class="wide" data-act="erase">Удалить прогресс</button>')
-    case 'erase': stopped='';s=create();tab=0;speed=1;resume=false;$('dialog').close();scrollTo(0,0);break
+    case 'erase': homeRoom='bed';stopped='';s=create();tab=0;speed=1;resume=false;$('dialog').close();scrollTo(0,0);break
   }
   save()
   render()
