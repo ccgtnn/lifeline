@@ -2,7 +2,8 @@ import {lifeCard,lifeSheet} from './life-ui.js'
 import {fxHome,moveQuote,bookMove,cancelMove} from './housing.js'
 import {housingPage,moveSheet,moveNotice} from './housing-ui.js'
 let housingBack=4,ownMode=false,pendingMove=null
-import {friendsPage,socialLink,socialRecap,contactLabel} from './social-ui.js'
+import {activeRequest,helpProgress} from './requests.js'
+import {requestPause,requestPanel,requestNotice,requestHistory,friendsPage,socialLink,socialRecap,contactLabel} from './social-ui.js'
 import {people,available,answerInvite,preferCall} from './social.js'
 let friendsPrevious=0
 import {cityChip,cityThought,travelStatus,cityPage,walkNote} from './city-ui.js'
@@ -44,12 +45,12 @@ const rub=n=>n.toLocaleString('ru-RU')+' ₽'
 const sign=n=>n>0?'+'+n:String(n)
 const row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`
 const tabs=[['sun','Сегодня'],['plan','План'],['user','Герой'],['log','Журнал'],['house','Дом']]
-const key='lifeline-0.11'
+const key='lifeline-0.12'
 const modes=[['','Выкл.'],['drift','Отвлечения'],['plan','Все отклонения']]
 let stopped=''
 let s=create(), tab=0, playing=false, speed=1, resume=false
 try {
-  const data=JSON.parse(localStorage.getItem(key)??localStorage.getItem("lifeline-0.10")??localStorage.getItem("lifeline-0.9")??localStorage.getItem("lifeline-0.8")??localStorage.getItem("lifeline-0.7")??localStorage.getItem("lifeline-0.6")??localStorage.getItem("lifeline-0.5")??localStorage.getItem("lifeline-0.4")??localStorage.getItem("lifeline-0.3")??localStorage.getItem("lifeline-0.2"))
+  const data=JSON.parse(localStorage.getItem(key)??localStorage.getItem("lifeline-0.11")??localStorage.getItem("lifeline-0.10")??localStorage.getItem("lifeline-0.9")??localStorage.getItem("lifeline-0.8")??localStorage.getItem("lifeline-0.7")??localStorage.getItem("lifeline-0.6")??localStorage.getItem("lifeline-0.5")??localStorage.getItem("lifeline-0.4")??localStorage.getItem("lifeline-0.3")??localStorage.getItem("lifeline-0.2"))
   if(data && data.plan?.length===slots.length && data.ranking) s=upgradeSave(data)
 } catch { $('#warning').hidden=false }
 function save(){
@@ -226,13 +227,14 @@ function thought(){
 }
 function dayView(){
   if(s.done) return summary()
-  const [,,keys]=slots[s.i]
+  const keys=slots[s.i][2]
+  const options=activeRequest(s)&&helpProgress(s)==='complete'?[...keys,'help']:keys
   const label=taskLabel(s.i)
   const room=[0,2,0,1,2,1,3,2,3,3,0][s.i]
   const outside=s.current==='walk'
   const pos=outside?places[s.city.route.id].pos:['left top','right top','left bottom','right bottom'][room]
   const tint=s.i===10?'#15134899':s.i===7?'#78361740':'transparent'
-  const sorted=[s.current,...keys.filter(k=>k!==s.current&&(k!=='walk'||s.city.route&&s.ranking.some(a=>a.key==='walk')))].sort((a,b)=>priority(b)-priority(a))
+  const sorted=[s.current,...options.filter(k=>k!==s.current&&(k!=='walk'||s.city.route&&s.ranking.some(a=>a.key==='walk')))].sort((a,b)=>priority(b)-priority(a))
   function priority(k){return k===s.current?4:k===s.drift?.from?3.5:!s.mind.satisfied&&k===s.mind.wish?3:k===s.intent?2:k===s.auto?1:0}
   const natural=s.drift?.to??s.auto
   const origin=s.current!==natural?'Твоё решение':s.drift?'Новый выбор':s.initiative?'Своя идея':s.reason==='chain'?'По привычке':'Выбор Миши'
@@ -250,7 +252,8 @@ function dayView(){
     <div class="pad">${stats()}
     <div class="line"><button class="feeling" data-act="health"><b>Миша</b> <span>${physicalNote()} ›</span></button><button class="link" data-act="why">${icon('info')}Почему так?</button></div>
     ${stopped?'<div class="alert">Автопауза · '+stopped+'</div>':''}
-    <p class="quote">${why?'<small>'+why+'</small>':''}«${thought()}»</p>
+    ${activeRequest(s)?requestPanel(s):`<p class="quote">${why?'<small>'+why+'</small>':''}«${thought()}»</p>`}
+    ${s.i===0?requestNotice(s):''}
     ${s.i===0?moveNotice(s):''}
     ${s.home.clean<25?'<button class="link warm" data-tab="4">Дома беспорядок · '+s.home.clean+'% чистоты →</button>':''}
     ${isShift(s.current)||s.current==='study'?`<button class="jobHint" data-act="career">${s.current==='study'?'Курс · '+professions[s.course].course:jobTitle(s.career)} ›</button>`:''}
@@ -302,6 +305,7 @@ function plan(){
   const nextJob=nextPosition(s.career).job
   return `<div class="pad"><h1>План дня</h1>
     ${pauseSelect()}
+    ${requestPause(s)}
     <p class="note">«Отвлечения» останавливают время, когда Миша бросает дело. «Все отклонения» также ловят выбор вне плана в начале этапа.</p>
     ${s.home.cleanAt!=null?'<button class="link" data-tab="4">Сегодня уборка в '+stamp(s.times[s.home.cleanAt])+' · изменить →</button>':''}
     <button class="jobHint" data-act="career">Уроки · ${professions[s.career.target].course} ›</button>
@@ -324,7 +328,7 @@ function lab(){
   const line=(label,k)=>`<tr><td>${label}</td><td>${a[k]}</td><td>${b[k]}</td></tr>`
   return `<h2>Лаборатория · 30 дней</h2><p>Два Миши с одинакового старта пробуют твой план. Первый живёт сам. Второго направляем в начале каждого этапа, пока хватает ✧.</p>
     <table><tr><th>За месяц</th><th>Сам</th><th>С игроком</th></tr>
-    ${line('Счастье в среднем','happiness')}${line('Заработано, ₽','pay')}${line('Траты, ₽','expenses')}${line('Жильё, ₽','housingCost')}${line('Из них на еду, ₽','food')}${line('На досуг, ₽','fun')}${line('Встречи','meetings')}${line('Звонки','calls')}${line('Одиночество в среднем','lonely')}${line('Выходов в город','visits')}${line('Проезд, ₽','travel')}${line('Повышений','promotions')}<tr><td>Профессия и ступень</td><td class="labJob">${a.position}</td><td class="labJob">${b.position}</td></tr>
+    ${line('Счастье в среднем','happiness')}${line('Заработано, ₽','pay')}${line('Траты, ₽','expenses')}${line('Жильё, ₽','housingCost')}${line('Из них на еду, ₽','food')}${line('На досуг, ₽','fun')}${line('Встречи','meetings')}${line('Звонки','calls')}${line('Просьб о помощи','requests')}${line('Из них выполнено','helped')}${line('Одиночество в среднем','lonely')}${line('Выходов в город','visits')}${line('Проезд, ₽','travel')}${line('Повышений','promotions')}<tr><td>Профессия и ступень</td><td class="labJob">${a.position}</td><td class="labJob">${b.position}</td></tr>
     ${line('По плану из 330','matched')}${line('С тренировкой, дней','trained')}${line('Отвлечения','interruptions')}${line('Свои идеи','initiatives')}${line('Расход ✧','spent')}${line('Доход за вычетом трат, ₽','net')}${line('Форма в конце','body')}${line('Баллы курсов в конце','skill')}
     ${line('Желаний исполнено','wishesMet')}${line('Стресс в среднем','stress')}${line('Удовольствие в среднем','pleasure')}${line('Выгорание в конце','burnout')}
     ${line('Сон за ночь в среднем','sleep')}${line('Дней с недосыпом','debtDays')}${line('Пропущено приёмов пищи','missed')}${line('Итоговый вес','weight')}${line('Средняя чистота, %','clean')}${line('Уборок','chores')}</table>
@@ -362,7 +366,7 @@ function journal(){
     ${s.log.map((r,i)=>row(`<time>${stamp(s.times[i])}</time> · ${taskLabel(i)}${(r.contacts||[]).map(n=>'<small class="warm">'+contactLabel(n)+'</small>').join('')}${r.treat?'<small class="warm">'+r.treat.title+(r.treat.price?' · −'+rub(r.treat.price):' · пропустил')+' · '+r.treat.reason+'</small>':''}${r.used?'<small>Из запаса на '+rub(r.used)+'</small>':''}${r.visit?'<small>'+places[r.visit.id].title+' · проезд '+rub(r.visit.fare)+'</small>':r.delta.money<0&&!r.treat?'<small>Еда · −'+rub(-r.delta.money)+'</small>':''}${r.career?.study?'<small class="value">'+professions[r.career.course].course+' +'+r.career.study+'</small>':''}${r.career?.pay?'<small class="value">+'+rub(r.career.pay)+' · '+hours(r.career.practice)+' практики</small>':''}${r.emotion?.fulfilled?'<small class="value">Желание исполнилось</small>':''}<small>План · ${name(r.intent)}</small><small>Миша · ${name(r.auto)}</small><small class="warm">${r.reason==='initiative'?'Своя идея':r.reason==='chain'?'Цепочка привычек':''}</small>${r.drift?'<small>Отвлёкся · '+name(r.drift.to)+'</small>':''}<small>${['work','slow','sport','study','tidy'].includes(r.key)?effortName(r.q):''}</small>${r.order?'<small>Чистота '+sign(r.order)+'</small>':''}${r.emotion?.stress?'<small>Стресс '+sign(r.emotion.stress)+'</small>':''}`,r.chunks.map(([k,t])=>`<b>${name(k)}</b><small>${Math.round(t/r.duration*100)}% этапа</small>`).join(''))).join('')||'<p class="muted">После первого этапа здесь появятся план, выбор Миши и результат.</p>'}
     <button class="link" data-act="health">Питание и динамика веса →</button>
     <button class="link" data-act="mind">Эмоциональная память →</button>
-    <h3>Последние дни</h3>${s.history.map(h=>row('День '+h.day+' · '+h.count+'/11 по плану'+(h.life?'<small>Счастье · '+h.life.score+'</small>':'')+(h.trained?'<small>Тренировка</small>':'')+(h.mind?'<small>Стресс '+h.mind.stress+' · Выгорание '+h.mind.burnout+'</small>':'')+(h.workday?'<small>'+jobTitle(h.workday)+' · '+rub(h.workday.pay)+'</small>':'')+(h.social?'<small>Одиночество · '+h.social.lonely+'</small>':'')+(h.visit?'<small>'+places[h.visit.id].title+' · '+h.visit.stay+' мин</small>':'')+(h.home?.spent?'<small>На дом · '+rub(h.home.spent)+'</small>':'')+(h.nutrition?'<small>'+weight(h.nutrition.grams)+' · '+h.nutrition.kcal+' ккал</small>':''),sign(h.net)+' ₽')).join('')||'<p class="muted">Первый день ещё идёт.</p>'}</div>`
+    <h3>Последние дни</h3>${s.history.map(h=>row('День '+h.day+' · '+h.count+'/11 по плану'+(h.life?'<small>Счастье · '+h.life.score+'</small>':'')+(h.trained?'<small>Тренировка</small>':'')+(h.mind?'<small>Стресс '+h.mind.stress+' · Выгорание '+h.mind.burnout+'</small>':'')+(h.workday?'<small>'+jobTitle(h.workday)+' · '+rub(h.workday.pay)+'</small>':'')+requestHistory(h)+(h.social?'<small>Одиночество · '+h.social.lonely+'</small>':'')+(h.visit?'<small>'+places[h.visit.id].title+' · '+h.visit.stay+' мин</small>':'')+(h.home?.spent?'<small>На дом · '+rub(h.home.spent)+'</small>':'')+(h.nutrition?'<small>'+weight(h.nutrition.grams)+' · '+h.nutrition.kcal+' ккал</small>':''),sign(h.net)+' ₽')).join('')||'<p class="muted">Первый день ещё идёт.</p>'}</div>`
 }
 function summary(){
   const h=s.history[0]
@@ -386,10 +390,11 @@ function summary(){
 function explain(){
   const r=s.ranking[0]
   return `<h2>Почему так?</h2><p>Миша выбрал «${name(s.auto)}». ${r.key===s.intent?'На этот раз план совпал с его желанием.':'По плану — «'+name(s.intent)+'».'}</p>
+    ${activeRequest(s)?'<p class="warm">Чем ближе друг и больше сил, тем охотнее Миша поможет. Стресс снижает желание. Нужно посвятить просьбе хотя бы половину этапа. Отказ не портит отношения.</p>':''}
     ${s.drift?'<p class="warm">Миша отвлёкся. Было «'+name(s.drift.from)+'», стало «'+name(s.drift.to)+'». Вернуть к делу можно за 2 ✧.</p>':''}
     ${s.initiative?'<p>Миша сам захотел попробовать другое занятие. Такие идеи возникают до одного раза в день.</p>':''}
     <p class="muted">Привычки тянут к знакомому. План даёт +18, а усталость, настроение и нехватка денег меняют приоритеты. Недавнее занятие может потянуть за собой следующее. Чем чаще за день меняешь поведение Миши, тем сильнее он сопротивляется непривычным планам.</p>
-    ${s.ranking.map(a=>row(name(a.key)+`<small>Привычка ${a.habit} · план ${sign(a.plan)}<br>Состояние ${sign(a.state)} · порыв ${sign(a.impulse)}${a.social?'<br>'+(a.key==='chat'?'Одиночество':'Договорились о встрече')+' +'+a.social:''}${a.mind?.wish?'<br>Желание +'+a.mind.wish:''}${a.mind?.memory?'<br>Воспоминание '+sign(a.mind.memory):''}${a.mind?.feeling?'<br>Эмоции '+sign(a.mind.feeling):''}${a.home?'<br>Обстановка '+sign(a.home):''}${a.physical?'<br>Самочувствие '+sign(a.physical):''}${a.chain?'<br>Цепочка +'+a.chain:''}${a.desire?'<br>Своя идея +'+a.desire:''}${a.strain?'<br>Сопротивление −'+a.strain:''}</small>`,'<b>'+a.score+'</b>')).join('')}
+    ${s.ranking.map(a=>row(name(a.key)+`<small>Привычка ${a.habit} · план ${sign(a.plan)}<br>Состояние ${sign(a.state)} · порыв ${sign(a.impulse)}${a.social?'<br>'+(a.key==='chat'?'Одиночество':a.key==='help'?'Близость':'Договорились о встрече')+' +'+a.social:''}${a.mind?.wish?'<br>Желание +'+a.mind.wish:''}${a.mind?.memory?'<br>Воспоминание '+sign(a.mind.memory):''}${a.mind?.feeling?'<br>Эмоции '+sign(a.mind.feeling):''}${a.home?'<br>Обстановка '+sign(a.home):''}${a.physical?'<br>Самочувствие '+sign(a.physical):''}${a.chain?'<br>Цепочка +'+a.chain:''}${a.desire?'<br>Своя идея +'+a.desire:''}${a.strain?'<br>Сопротивление −'+a.strain:''}</small>`,'<b>'+a.score+'</b>')).join('')}
     <p class="note">Голод, недосып, усталость мышц, энергия, настроение и привычка влияют на качество работы, тренировки, уборки и учёбы. Вполсилы Миша заработает меньше, с отдачей получит больше, но сильнее устанет.</p>
     <p class="note">Каждые 10 баллов разницы стоят 1 ✧ с округлением вверх, минимум 1. Вернуться к решению Миши можно бесплатно. До запуска времени выбор можно поменять без потерь.</p>
     ${dish(s.i,'cook')?'<h3>Если съесть всю порцию</h3>'+['cook','order','snack'].map(k=>{
@@ -414,16 +419,19 @@ function render(){
   clock()
 }
 function advance(ms){
+  const progress=activeRequest(s)&&helpProgress(s)
   const trip=s.city.trip
   const old=s.i
   const drift=s.drift
   stopped=tick(s,ms,s.pauseMode)||''
   if(s.done||stopped) playing=false
   if(trip!==s.city.trip || old!==s.i || s.done || drift!==s.drift || stopped) {render();scrollTo(0,0);save()}
+  else if(progress&&progress!==helpProgress(s)){render();save()}
   else clock()
 }
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.matches('[data-requestpause]'))s.social.pauseRequests=el.checked
   if(el.matches('[data-socialpause]'))s.social.pause=el.checked
   if(el.matches('[data-citypause]'))s.city.pause=el.checked
   if(el.matches('[data-favorite]')&&Object.hasOwn(places,el.value)){
@@ -487,7 +495,7 @@ document.addEventListener('click',e=>{
     if(pendingPurchase?.allowed)$('#close').textContent='Отмена'
     return
   }
-  if(d.key) {intervene(s,d.key);stopped='';scrollTo(0,0)}
+  if(d.key&&intervene(s,d.key)) {tab=0;stopped='';scrollTo(0,0)}
   switch(d.act){
     case 'life': show(lifeSheet(s));return
     case 'housing':
