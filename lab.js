@@ -1,3 +1,4 @@
+import {previewNight} from './engine.js'
 import {create,intervene,tick,tomorrow} from './engine.js'
 import {span} from './schedule.js'
 
@@ -5,7 +6,7 @@ import {span} from './schedule.js'
 export function simulate({seed=2,days=30,plan,times,guide=false}={}) {
   if(!Number.isInteger(days) || days<1 || days>365)throw RangeError('1–365 дней')
   const s=create(seed,{plan,times})
-  let trained=0,interruptions=0,matched=0,spent=0,initiatives=0
+  let minutes=0,missed=0,debtDays=0,trained=0,interruptions=0,matched=0,spent=0,initiatives=0
   for(let i=0;i<days;i++){
     if(i)tomorrow(s)
     while(!s.done) {
@@ -13,11 +14,15 @@ export function simulate({seed=2,days=30,plan,times,guide=false}={}) {
       tick(s,span(s))
     }
     const h=s.history[0]
+    const next=previewNight(s)
+    minutes+=next.night
+    missed+=h.nutrition.missed
+    if(next.debt>=60)debtDays++
     matched+=h.count
     trained+=Number(h.trained)
     interruptions+=s.log.filter(r=>r.drift).length
     initiatives+=s.log.filter(r=>r.reason==='initiative').length
     spent+=s.opening.will-s.will
   }
-  return {trained,interruptions,matched,spent,initiatives,net:s.money-15000,body:s.body,skill:s.skill}
+  return {sleep:Math.round(minutes/days),missed,debtDays,weight:s.vitals.grams,trained,interruptions,matched,spent,initiatives,net:s.money-15000,body:s.body,skill:s.skill}
 }

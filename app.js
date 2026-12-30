@@ -1,4 +1,5 @@
-import {create,cap,slots,activities,intervene,schedule,tick,tomorrow,cost,effects,gains} from './engine.js'
+import {dish,condition} from './physiology.js'
+import {previewNight,upgradeSave,create,cap,slots,activities,intervene,schedule,tick,tomorrow,cost,effects,gains} from './engine.js'
 import {nowAt,stamp,span,end,lengthAt,moveBoundary,clockLimits} from './schedule.js'
 import {quality,effortName,pauseReason} from './behavior.js'
 import {simulate} from './lab.js'
@@ -20,13 +21,13 @@ const rub=n=>n.toLocaleString('ru-RU')+' ₽'
 const sign=n=>n>0?'+'+n:String(n)
 const row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`
 const tabs=[['sun','Сегодня'],['plan','План'],['user','Герой'],['log','Журнал']]
-const key='lifeline-0.2'
+const key='lifeline-0.3'
 const modes=[['','Выкл.'],['drift','Отвлечения'],['plan','Все отклонения']]
 let stopped=''
 let s=create(), tab=0, playing=false, speed=1, resume=false
 try {
-  const data=JSON.parse(localStorage.getItem(key))
-  if(data && data.plan?.length===slots.length && data.ranking) s=data
+  const data=JSON.parse(localStorage.getItem(key)??localStorage.getItem("lifeline-0.2"))
+  if(data && data.plan?.length===slots.length && data.ranking) s=upgradeSave(data)
 } catch { $('#warning').hidden=false }
 function save(){
   try {localStorage.setItem(key,JSON.stringify(s))}
@@ -42,6 +43,71 @@ function stats(){
     ${metric('will','Самосознание',s.will,cap(s),'#82ebc7')}
     ${metric('energy','Энергия',s.energy,100,'#ffbc86')}
     ${metric('mood','Настроение',s.mood,100,'#b8afff')}</button>`
+}
+const hours=n=>[Math.floor(n/60)?Math.floor(n/60)+' ч':'',n%60?n%60+' мин':''].filter(Boolean).join(' ')||'0 мин'
+const weight=g=>(g/1000).toFixed(1).replace('.',',')+' кг'
+function physicalNote(){
+  const {hungry,sleepy,sore}=condition(s.vitals)
+  if(hungry)return 'Голод отвлекает'
+  if(sleepy)return 'Не выспался'
+  if(sore)return 'Мышцы устали'
+  if(!s.i)return 'Спал '+hours(s.vitals.night)
+  return s.vitals.satiety>=65?'Сыт':'Самочувствие'
+}
+function bodyCard(){
+  const v=s.vitals
+  return `<button class="bodyCard" data-act="health">
+    <span><b>${hours(v.night)}</b>Сон</span>
+    <span><b>${v.satiety}%</b>Сытость</span>
+    <span><b>${100-v.load}%</b>Готовность</span>
+    <span><b>${weight(v.grams)}</b>Вес</span></button>`
+}
+function weightTrend(){
+  const records=s.history.filter(h=>h.nutrition).slice().reverse()
+  if(!records.length)return '<p class="note">Первая отметка появится вечером.</p>'
+  const w=records.map(h=>h.nutrition.grams)
+  w.unshift(w[0]-records[0].nutrition.change)
+  const min=Math.min(...w),diff=Math.max(200,Math.max(...w)-min)
+  const points=w.map((g,i)=>[6+268*i/(w.length-1),66-(g-min)*58/diff])
+  return `<div class="sub"><span>До · ${weight(w[0])}</span><span>${sign(w.at(-1)-w[0])} г</span><span>Сейчас · ${weight(w.at(-1))}</span></div>
+    <svg class="trend" viewBox="0 0 280 74" role="img" aria-label="Вес Миши по дням">
+    <path d="M6 8H274M6 37H274M6 66H274" stroke="#304246" stroke-width="1"/>
+    <polyline points="${points.map(p=>p.join(',')).join(' ')}"/>${points.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.3" fill="currentColor"/>`).join('')}</svg>
+    <div class="sub">${records.length===1?'День '+records[0].day:'Дни '+records[0].day+'–'+records.at(-1).day} · ${records.length} из 14</div>`
+}
+function health(){
+  const v=s.vitals
+  const food=s.log.map((r,i)=>{
+    if(!r.stage)return ''
+    if(r.stage.missed)return row(slots[i][1],'Пропущен')
+    return r.stage.meals.map(m=>row(m.title,m.kcal+' ккал')).join('')
+  }).join('')
+  return `<h2>Самочувствие Миши</h2>
+    <h3>Сон и восстановление</h3>
+    ${row('Прошлая ночь',hours(v.night))}${row('Качество сна',v.quality+'%')}${v.nap?row('Доспал утром',hours(v.nap)):''}
+    ${row('Накопленный недосып',hours(v.debt))}${row('Готовность мышц',100-v.load+'%')}
+    <p class="note">От часа недосыпа Миша чаще отвлекается. За каждые 60 минут долга утром теряет 1 ✧, до 3 ✧. Сон и отдых помогают восстановиться. При готовности 45% и ниже тренировки дают меньше формы.</p>
+    <h3>Питание за сегодня</h3>${food||'<p class="note">Миша пока не ел.</p>'}
+    ${row('Сытость',v.satiety+'%')}${row('Получено',v.kcal+' ккал')}${row('Расход на движение',v.active+' ккал')}
+    ${s.done?row('Общий расход',s.history[0].nutrition.spent+' ккал'):''}
+    <p class="note">При сытости ниже 25% Мише сложнее сосредоточиться. Итоги каждого занятия учитываются после его завершения.</p>
+    <h3>Вес · ${weight(v.grams)}</h3>${weightTrend()}
+    <p class="note">За день учитываются еда, базовый расход и активность. Значения условные, для баланса игры.</p>`
+}
+function bedtime(){
+  const v=s.vitals, f=previewNight(s)
+  const reason=[v.screen?'Вечерняя лента мешает выспаться.':'',v.satiety<12?'Миша ложится голодным.':'',v.early?'Лёг пораньше и выиграл '+hours(v.early)+'.':''].filter(Boolean).join(' ')
+  return `<section class="night"><b>К подъёму в ${stamp(s.nextTimes[0])}</b>
+  <div class="sub"><span>Сон ${hours(f.night)}</span><span>Качество ${f.quality}%</span><span>Энергия ${f.morning}</span></div>
+  ${reason?'<small>'+reason+'</small>':''}</section>`
+}
+function thought(){
+  const item=dish(s.i,s.current,s.day)
+  if(item)return ({cook:'Приготовлю дома. Сегодня в меню — ',order:'Не хочу возиться на кухне. Закажу себе кое-что. ',snack:'На перекус у меня '})[s.current]+(s.current==='order'?item[0]:item[0].toLowerCase())+'.'
+  if(s.current==='nap' && s.vitals.debt>=60)return 'Что-то я совсем не выспался. Ещё немного полежу.'
+  if(s.current==='rest' && s.vitals.load>=55)return 'После тренировки руки гудят. Дам мышцам отдохнуть.'
+  if(s.current==='slow' && s.vitals.satiety<25)return 'Уже думаю только про еду. Пойду заварю чаю.'
+  return activities[s.current][1]
 }
 function dayView(){
   if(s.done) return summary()
@@ -63,9 +129,9 @@ function dayView(){
       <button class="pill speed" aria-label="Скорость времени" data-act="speed">×${speed}</button>
     </div></section><div class="track"><i id="progress"></i></div>
     <div class="pad">${stats()}
-    <div class="line"><h2>Миша, 25 лет</h2><button class="link" data-act="why">${icon('info')}Почему так?</button></div>
+    <div class="line"><button class="feeling" data-act="health"><b>Миша</b> <span>${physicalNote()} ›</span></button><button class="link" data-act="why">${icon('info')}Почему так?</button></div>
     ${stopped?'<div class="alert">Автопауза · '+stopped+'</div>':''}
-    <p class="quote">${why?'<small>'+why+'</small>':''}«${activities[s.current][1]}»</p>
+    <p class="quote">${why?'<small>'+why+'</small>':''}«${thought()}»</p>
     <div class="sub"><span>${origin}${['work','slow','sport','study','tidy'].includes(s.current)?' · '+effortName(q):''}</span><span id="partial"></span></div>
     ${sorted.map(option).join('')}
     ${s.day===1 && !s.i?'<p class="note">Миша действует сам. Выбери другой вариант за ✧.</p>':''}
@@ -76,7 +142,8 @@ function dayView(){
 function option(k) {
   const selected=k===s.current, price=cost(s,k)
   const {energy,mood,money}=effects(s,k)
-  const detail=[energy?'Энергия '+sign(energy):'',mood?'настроение '+sign(mood):'',money?sign(money)+' ₽':'',k==='sport'?'форма +'+gains(s,k):'',k==='study'?'навык +'+gains(s,k):''].filter(Boolean).join(' · ')
+  const item=dish(s.i,k,s.day)
+  const detail=item?[item[0],item[1]+' ккал',money+' ₽'].join(' · '):[energy?'Энергия '+sign(energy):'',mood?'настроение '+sign(mood):'',money?sign(money)+' ₽':'',k==='sport'?'форма +'+gains(s,k):'',k==='sleep'?'+ '+hours(lengthAt(s.times,s.i))+' сна':'',k==='scroll'&&s.i===10?'хуже сон':'',k==='study'?'навык +'+gains(s,k):''].filter(Boolean).join(' · ')
   return `<button class="option ${selected?'chosen':''}" data-key="${k}" ${selected||price>s.will+s.pending?'disabled':''}>
     <span><b>${s.drift?.from===k&&!selected?'↩ ':''}${name(k)}</b><small>${k===s.intent?'<span class="warm">План</span> · ':''}${detail}</small></span>
     <span class="value">${selected?icon('check'):price?price+' '+icon('will'):'Сам'}</span></button>`
@@ -106,21 +173,25 @@ function plan(){
       <label for="slot${i}">${title} <small>· ${lengthAt(s.nextTimes,i)} мин</small></label>
       <div>${timeControl(i)}<select data-slot="${i}" id="slot${i}">${keys.map(k=>`<option value="${k}" ${s.plan[i]===k?'selected':''}>${name(k)}</option>`).join('')}</select></div>
       </div>`).join('')}
-    <div class="slot"><label>Ночной сон · ${1440-s.nextTimes.at(-1)+s.nextTimes[0]} мин</label><div>${timeControl(11)}<small>Конец дня</small></div></div>
+    <div class="slot"><label>Ночь по расписанию · ${hours(1440-s.nextTimes.at(-1)+s.nextTimes[0])}</label><div>${timeControl(11)}<small>Конец дня</small></div></div>
+    ${s.done?bedtime():''}
     <p class="note">План сохраняется автоматически и повторяется каждый день. Текущий выбор меняется на экране «Сегодня».</p></div>`
 }
 function lab(){
   const config={days:30,plan:s.plan,times:s.nextTimes}
   const a=simulate(config),b=simulate({...config,guide:true})
+  for(const result of [a,b]){result.weight=weight(result.weight);result.sleep=hours(result.sleep)}
   const line=(label,k)=>`<tr><td>${label}</td><td>${a[k]}</td><td>${b[k]}</td></tr>`
   return `<h2>Лаборатория · 30 дней</h2><p>Два Миши с одинакового старта пробуют твой план. Первый живёт сам. Второго направляем в начале каждого этапа, пока хватает ✧.</p>
-    <table><tr><th>За месяц</th><th>Сам</th><th>С помощью</th></tr>
-    ${line('По плану из 330','matched')}${line('С тренировкой, дней','trained')}${line('Отвлечения','interruptions')}${line('Свои идеи','initiatives')}${line('Расход ✧','spent')}${line('Доход за вычетом трат, ₽','net')}${line('Форма в конце','body')}${line('Навык в конце','skill')}</table>
-    <p class="note">Один тестовый сценарий. У обоих на старте 15 000 ₽. Прогресс твоего Миши не меняется.</p>`
+    <table><tr><th>За месяц</th><th>Сам</th><th>С игроком</th></tr>
+    ${line('По плану из 330','matched')}${line('С тренировкой, дней','trained')}${line('Отвлечения','interruptions')}${line('Свои идеи','initiatives')}${line('Расход ✧','spent')}${line('Доход за вычетом трат, ₽','net')}${line('Форма в конце','body')}${line('Навык в конце','skill')}
+    ${line('Сон за ночь в среднем','sleep')}${line('Дней с недосыпом','debtDays')}${line('Пропущено приёмов пищи','missed')}${line('Итоговый вес','weight')}</table>
+    <p class="note">Один тестовый сценарий. У обоих на старте 15 000 ₽ и вес 86 кг. Прогресс твоего Миши не меняется.</p>`
 }
 function profile(){
   return `<div class="pad"><h1>Миша, 25 лет</h1>
     <p class="muted">Екатеринбург · Съёмная однушка · Фриланс</p>${stats()}
+    <div class="line"><h3>Самочувствие</h3><button class="link" data-act="health">Подробнее →</button></div>${bodyCard()}
     <h3>Первая цель</h3><p>${s.goalDay?'Выполнена на '+s.goalDay+'-й день. ':''}Накопить 20 000 ₽ и тренироваться три дня подряд.</p>
     <div class="box">${row('На счету',rub(s.money))}${row('Серия тренировок',s.streak+' из 3')}${row('Физическая форма',s.body+'/100')}${row('Проф. навык',s.skill)}</div>
     <p class="note">За каждый уровень навыка Миша получает ещё 25 ₽ за четыре часа в фокусе до поправки на качество. Максимальная прибавка — 500 ₽. Аренда — ${rub(s.rent)} в день.</p>
@@ -132,13 +203,16 @@ function profile(){
 function journal(){
   return `<div class="pad"><h1>Журнал</h1><h3>День ${s.day}</h3>
     ${s.log.map((r,i)=>row(`<time>${stamp(s.times[i])}</time> · ${slots[i][1]}<small>План · ${name(r.intent)}</small><small>Миша · ${name(r.auto)}</small><small class="warm">${r.reason==='initiative'?'Своя идея':r.reason==='chain'?'Цепочка привычек':''}</small>${r.drift?'<small>Отвлёкся · '+name(r.drift.to)+'</small>':''}<small>${['work','slow','sport','study','tidy'].includes(r.key)?effortName(r.q):''}</small>`,r.chunks.map(([k,t])=>`<b>${name(k)}</b><small>${Math.round(t/r.duration*100)}% этапа</small>`).join(''))).join('')||'<p class="muted">После первого этапа здесь появятся план, выбор Миши и результат.</p>'}
-    <h3>Последние дни</h3>${s.history.map(h=>row('День '+h.day+' · '+h.count+'/11 по плану'+(h.trained?'<small>Тренировка</small>':''),sign(h.net)+' ₽')).join('')||'<p class="muted">Первый день ещё идёт.</p>'}</div>`
+    <button class="link" data-act="health">Питание и динамика веса →</button>
+    <h3>Последние дни</h3>${s.history.map(h=>row('День '+h.day+' · '+h.count+'/11 по плану'+(h.trained?'<small>Тренировка</small>':'')+(h.nutrition?'<small>'+weight(h.nutrition.grams)+' · '+h.nutrition.kcal+' ккал</small>':''),sign(h.net)+' ₽')).join('')||'<p class="muted">Первый день ещё идёт.</p>'}</div>`
 }
 function summary(){
   const h=s.history[0]
   return `<div class="pad"><h1>День ${s.day} закончился</h1>
     <p class="quote">${s.goalDay?'Первая цель достигнута на '+s.goalDay+'-й день! Теперь можно пробовать другие планы.':h.trained?'Сегодня нашёл время на тренировку. Серия — '+s.streak+'.':'Завтра снова попробую выделить время на тренировку.'}</p>
     <div class="box">${row('По плану',h.count+' из 11')}${row('Заказы и еда',sign(h.net+s.rent)+' ₽')}${row('Аренда','−'+rub(s.rent))}${row('Осталось за день',sign(h.net)+' ₽')}${row('Форма',s.body+' ('+sign(s.body-s.opening.body)+')')}${row('Настроение',s.mood+' ('+sign(s.mood-s.opening.mood)+')')}${row('Практика самосознания',h.changed?'+1 день':'без изменений')}</div>
+    <button class="summaryFood" data-act="health">Питание · ${h.nutrition.kcal} ккал <span>${weight(h.nutrition.grams)} ›</span></button>
+    ${bedtime()}
     <p class="note">Первая цель · ${rub(s.money)} из 20 000 ₽ и ${s.streak} из 3 дней с тренировкой.</p>
     <button class="wide" data-act="tomorrow">Начать день ${s.day+1} →</button>
     <button class="link" data-tab="1">Изменить завтрашний план</button></div>`
@@ -149,9 +223,13 @@ function explain(){
     ${s.drift?'<p class="warm">Миша отвлёкся. Было «'+name(s.drift.from)+'», стало «'+name(s.drift.to)+'». Вернуть к делу можно за 2 ✧.</p>':''}
     ${s.initiative?'<p>Миша сам захотел попробовать другое занятие. Такие идеи возникают до одного раза в день.</p>':''}
     <p class="muted">Привычки тянут к знакомому. План даёт +18, а усталость, настроение и нехватка денег меняют приоритеты. Недавнее занятие может потянуть за собой следующее. Чем чаще за день меняешь поведение Миши, тем сильнее он сопротивляется непривычным планам.</p>
-    ${s.ranking.map(a=>row(name(a.key)+`<small>Привычка ${a.habit} · план ${sign(a.plan)}<br>Состояние ${sign(a.state)} · порыв ${sign(a.impulse)}${a.chain?'<br>Цепочка +'+a.chain:''}${a.desire?'<br>Своя идея +'+a.desire:''}${a.strain?'<br>Сопротивление −'+a.strain:''}</small>`,'<b>'+a.score+'</b>')).join('')}
-    <p class="note">Энергия, настроение и привычка влияют на качество работы, тренировки, уборки и учёбы. Вполсилы Миша заработает меньше, с отдачей получит больше, но сильнее устанет.</p>
+    ${s.ranking.map(a=>row(name(a.key)+`<small>Привычка ${a.habit} · план ${sign(a.plan)}<br>Состояние ${sign(a.state)} · порыв ${sign(a.impulse)}${a.physical?'<br>Самочувствие '+sign(a.physical):''}${a.chain?'<br>Цепочка +'+a.chain:''}${a.desire?'<br>Своя идея +'+a.desire:''}${a.strain?'<br>Сопротивление −'+a.strain:''}</small>`,'<b>'+a.score+'</b>')).join('')}
+    <p class="note">Голод, недосып, усталость мышц, энергия, настроение и привычка влияют на качество работы, тренировки, уборки и учёбы. Вполсилы Миша заработает меньше, с отдачей получит больше, но сильнее устанет.</p>
     <p class="note">Каждые 10 баллов разницы стоят 1 ✧ с округлением вверх, минимум 1. Вернуться к решению Миши можно бесплатно. До запуска времени выбор можно поменять без потерь.</p>
+    ${dish(s.i,'cook')?'<h3>Если съесть всю порцию</h3>'+['cook','order','snack'].map(k=>{
+      const [title,,fill]=dish(s.i,k,s.day),d=effects(s,k)
+      return row(title,'Сытость +'+fill+'<small>Энергия '+sign(d.energy)+' · настроение '+sign(d.mood)+'</small>')
+    }).join(''):''}
     <p class="note">На кнопках указаны эффекты за весь этап. При смене занятия энергия, настроение и деньги делятся по времени. Навык и форма растут за основное занятие от половины этапа.</p>`
 }
 function show(html){
@@ -195,6 +273,7 @@ document.addEventListener('click',e=>{
   if(d.tab!==undefined) {tab=Number(d.tab);playing=false;scrollTo(0,0)}
   if(d.key) {intervene(s,d.key);stopped='';scrollTo(0,0)}
   switch(d.act){
+    case 'health': return show(health())
     case 'lab': return show(lab())
     case 'why': return show(explain())
     case 'stats': return show(`<h2>Состояние Миши</h2><h3>Самосознание · ${s.will} из ${cap(s)}</h3><p>Расходуется при вмешательстве и восстанавливается за ночь. Низкая энергия и плохое настроение утром уменьшают запас.</p><p>Помоги Мише выполнить запланированное вопреки привычке хотя бы полэтапа. Каждые два таких дня дают +1 к запасу, до 30. Дней практики — ${s.practice}.</p><h3>Энергия · ${s.energy}</h3><p>Ниже 40 Миша чаще ищет отдых. Если закончить день в телефоне, сон восстановит меньше сил.</p><h3>Настроение · ${s.mood}</h3><p>Ниже 45 сильнее тянет отвлечься или поговорить с другом.</p>`)

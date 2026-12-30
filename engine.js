@@ -1,3 +1,4 @@
+import {newVitals,settleStage,settleWeight,nightForecast,afterNight} from './physiology.js'
 import {baseline,span,minutesIn} from './schedule.js'
 import {choose,quality,loseFocus,pauseReason} from './behavior.js'
 export {duration} from './schedule.js'
@@ -18,7 +19,7 @@ export const activities = {
   study: ['Пройти урок', 'Ещё один урок, и смогу брать заказы посложнее.', -9, 2, 0, 1, 24],
   chat: ['Позвонить другу', 'Интересно, как у Лёхи прошёл первый день на работе?', -2, 9, 0, 3, 37],
   book: ['Почитать', 'Вчера остановился на самом интересном месте.', 3, 5, 0, 3, 28],
-  sleep: ['Лечь пораньше', 'Закрою шторы. Завтра скажу себе спасибо.', 15, 3, 0, 0, 36]
+  sleep: ['Лечь пораньше', 'Закрою шторы. Завтра скажу себе спасибо.', 0, 3, 0, 0, 36]
 }
 const meal = ['cook','snack','order','skip']
 const shift = ['work','slow','stall']
@@ -40,7 +41,7 @@ export const clamp = x => Math.min(100,Math.max(0,x))
 export const cap = s => Math.min(30, 12+Math.floor(s.practice/2))
 export function create(seed=2,{plan,times}={}) {
   const s = {
-    nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
+    vitals:newVitals(), nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
     will:12, practice:0, skill:0, body:55, rent:800,
     habits:Object.fromEntries(Object.entries(activities).map(([k,a])=>[k,a[6]])),
     plan:['wake','cook','book','work','cook','work','sport','cook','study','chat','sleep'],
@@ -101,7 +102,7 @@ export function effects(s,key,fraction=1) {
 }
 export function gains(s,key) {
   const q=quality(s,key)
-  if(key==='sport')return Math.max(1,Math.round(Math.min(1,minutesIn(s)/60)*3*q))
+  if(key==='sport')return Math.max(0,Math.round(Math.min(1,minutesIn(s)/60)*3*q*(s.vitals.load>=55?.4:1)))
   if(key==='study')return q>1 && minutesIn(s)>=60?2:1
   return 0
 }
@@ -137,6 +138,7 @@ function finish(s) {
   }
   const q=quality(s,key)
   const growth=gains(s,key)
+  const stage=recordStage(s.vitals,s.day,s.i,minutesIn(s),chunks,duration,quality(s,'sport'))
   s.money+=delta.money
   s.mood=clamp(s.mood+delta.mood)
   s.energy=clamp(s.energy+delta.energy)
@@ -150,7 +152,7 @@ function finish(s) {
     if(key==='sport') s.body=clamp(s.body+growth)
   }
   if(changed)s.changes++
-  s.log.push({key,auto:s.auto,intent:s.intent,chunks,delta,duration,q,sustained,
+  s.log.push({stage,key,auto:s.auto,intent:s.intent,chunks,delta,duration,q,sustained,
     reason:s.reason,drift:s.drift,changed:!!changed})
   if(s.i<slots.length-1) {
     s.i++
@@ -158,6 +160,7 @@ function finish(s) {
     return
   }
   s.done=true
+  const nutrition=settleWeight(s.vitals)
   s.money-=s.rent
   s.body=clamp(s.body-1-(s.energy<20?2:0))
   const trained=s.log.some(row=>row.key==='sport' && row.sustained)
@@ -165,18 +168,38 @@ function finish(s) {
   if(practiced) s.practice++
   s.streak=trained?s.streak+1:0
   if(!s.goalDay && s.streak>=3 && s.money>=20000) s.goalDay=s.day
-  s.history.unshift({day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
+  s.history.unshift({nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
     count:s.log.filter(r=>r.key===r.intent && r.sustained).length})
   s.history.length=Math.min(14,s.history.length)
 }
 export function tomorrow(s) {
   if(!s.done) return
+  const forecast=previewNight(s)
   s.day++
   s.i=0
   s.done=false
-  const sleep=1440-s.times.at(-1)+s.nextTimes[0]
-  s.energy=clamp(s.energy+Math.round((s.log.at(-1).key==='scroll'?24:43)*sleep/480))
+  s.vitals=afterNight(s.vitals,forecast)
+  s.energy=forecast.morning
   s.mood=clamp(Math.round(s.mood*.85+9))
-  s.will=Math.max(6,cap(s)-(s.energy<45?3:0)-(s.mood<35?2:0))
+  s.will=Math.max(6,cap(s)-(s.energy<45?3:0)-(s.mood<35?2:0)-Math.min(3,Math.floor(s.vitals.debt/60)))
   startDay(s)
+}
+
+export function previewNight(s){
+  return nightForecast(s.vitals,s.times.at(-1),s.nextTimes[0],s.energy)
+}
+function recordStage(v,day,index,minutes,chunks,duration,effort){
+  return settleStage(v,{day,index,minutes,shares:chunks.map(([k,t])=>[k,t/duration]),effort})
+}
+// Keep v0.2 progress and the active decision. Replay only completed stages
+// from today's log. Earlier days have no food records.
+export function upgradeSave(saved){
+  const s=structuredClone(saved)
+  if(s.vitals)return s
+  s.vitals=newVitals()
+  for(const [i,row] of s.log.entries()){
+    row.stage=recordStage(s.vitals,s.day,i,s.times[i+1]-s.times[i],row.chunks,row.duration,row.key==='sport'?row.q:1)
+  }
+  if(s.done)s.history[0].nutrition=settleWeight(s.vitals)
+  return s
 }

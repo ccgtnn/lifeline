@@ -96,3 +96,18 @@ td:first-child,th:first-child{text-align:left}
 .timebar .pill{flex-shrink:0}
 .timebar>div{min-width:0}
 @media(max-width:370px){.timebar{padding-inline:10px;gap:6px}.timebar small{font-size:11px}.timebar .pill{padding-inline:10px}.clock{font-size:31px}}
+.feeling{display:flex;align-items:center;gap:9px;font-size:20px}
+.feeling span{font-size:12px;color:var(--warm);text-align:left}
+.bodyCard,.summaryFood{display:flex;align-items:center;justify-content:space-between;width:100%;background:var(--panel);padding:12px;border-radius:14px}
+.bodyCard span{font-size:11px;color:var(--muted)}
+.bodyCard b{display:block;font-size:14px;color:var(--fg);margin-bottom:4px}
+.night{border-left:2px solid var(--a);padding:0 0 0 10px;margin:15px 0}
+.night .sub{flex-wrap:wrap;gap:5px;font-size:12px}
+.trend{display:block;width:100%;height:auto;color:var(--a)}
+.summaryFood{font-size:14px}
+.summaryFood span{color:var(--a)}
+@media(max-width:360px){.feeling{gap:6px;font-size:17px}.feeling span{font-size:11px}.bodyCard{padding:10px 6px}.bodyCard b{font-size:12px}.bodyCard span{font-size:10px}}
+td:not(:first-child){white-space:nowrap}
+#close{position:sticky;bottom:0;box-shadow:0 5px 0 8px var(--bg)}
+dialog{scroll-padding-bottom:75px}
+@media(max-width:370px){td,th{font-size:12px}}
