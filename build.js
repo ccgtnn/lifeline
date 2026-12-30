@@ -5,10 +5,10 @@ const bundledCss=['rooms','city','people','flat','housing'].reduce((css,id)=>{
   const file=id+'.webp'
   return css.replaceAll(file,'data:image/webp;base64,'+readFileSync(file).toString('base64'))
 },read('style.css'))
-const js=['schedule','economy','housing','city','social','career','home','physiology','psyche','behavior','engine','lab','social-ui','city-ui','economy-ui','career-ui','housing-ui','home-ui','app'].map(mod=>
+const js=['schedule','economy','housing','city','social','career','home','physiology','psyche','behavior','life','engine','lab','social-ui','city-ui','economy-ui','career-ui','housing-ui','home-ui','life-ui','app'].map(mod=>
   read(mod+'.js').replace(/^(?:import |export \{).*$/gm,'').replace(/^export /gm,'')
 ).join('\n')
 mkdirSync('dist',{recursive:true})
-writeFileSync('dist/Lifeline-v0.10.0.html',read('index.html')
+writeFileSync('dist/Lifeline-v0.11.0.html',read('index.html')
   .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+bundledCss+'</style>')
   .replace('<script type="module" src="app.js"></script>',()=>'<script>(()=>{'+js+'})();</script>'))

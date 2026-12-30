@@ -1,3 +1,4 @@
+import {recordLife} from './life.js'
 import {newHousing,moveMorning,fxHome} from './housing.js'
 import {newSocial,considerInvite,socialMorning,socialStage,socialNight,nextCaller} from './social.js'
 import {newCity,routeFor,eveningStart,canLeave,depart,outing,finishVisit,remainingEvening} from './city.js'
@@ -265,6 +266,7 @@ function finish(s) {
   s.history.unshift({address:s.housing.id,owned:s.housing.owned,social,visit:s.log[8].visit||null,finance:statement(s),workday,home,mind,nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
     count:s.log.filter(r=>r.key===r.intent && r.sustained).length})
   s.history.length=Math.min(14,s.history.length)
+  recordLife(s)
 }
 export function tomorrow(s) {
   if(!s.done) return
