@@ -65,7 +65,7 @@ export function enjoyment(p,key,mood){
   const penalty=Math.min(mood+3,Math.floor(repetitions*2.5))
   return Math.round(mood*.75)-penalty
 }
-export function settleMind(p,{day,index,minutes,chunks,duration,changed,q,drift,lowEnergy}){
+export function settleMind(p,{day,index,minutes,chunks,duration,changed,q,drift,lowEnergy,jobStress=0}){
   const [key,time]=chunks[0]
   const sustained=time>=duration/2
   const fulfilled=sustained && !p.satisfied && key===p.wish
@@ -94,7 +94,7 @@ export function settleMind(p,{day,index,minutes,chunks,duration,changed,q,drift,
   if(drift && key===drift.to){drive-=4;tension+=3}
   if(fulfilled){p.satisfied=true;drive+=5;delight+=8;tension-=5}
   if(sustained && demanding.includes(key))drive+=q<1?-4:q>1?2:0
-  p.stress=meter(p.stress+tension)
+  p.stress=meter(p.stress+tension+jobStress)
   p.motivation=meter(p.motivation+drive-(p.stress>=65?2:0)-(p.boredom>=55?1:0))
   p.boredom=meter(p.boredom+interest)
   p.pleasure=meter(p.pleasure+delight)

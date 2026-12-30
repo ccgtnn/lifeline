@@ -153,3 +153,30 @@ dialog{scroll-padding-bottom:75px}
 .pin.kitchen{left:82%}
 dialog:has([data-act=confirmHome]) #close{background:var(--panel);color:var(--fg);border:1px solid #44565a}
 button{-webkit-tap-highlight-color:transparent}
+.wallet{display:flex;align-items:center;gap:6px}
+.wallet svg{width:17px;height:17px;stroke-width:1.8}
+.jobArt{display:grid;place-items:center;flex:none;width:41px;height:41px;border-radius:13px;color:#8fefd0;background:#25443f}
+.jobArt.headset{color:#a8d9ff;background:#233e54}
+.jobArt.pen{color:#ffcb99;background:#463831}
+.jobArt.code{color:#cbbbff;background:#3a3251}
+.jobArt svg{width:24px;height:24px}
+.careerLink,.jobRow{display:flex;width:100%;align-items:center;gap:10px;text-align:left;padding:13px 0;border-bottom:1px solid var(--line)}
+.careerLink span:nth-child(2),.jobRow span:nth-child(2){flex:1;min-width:0}
+.careerLink small,.jobRow small,.careerGoal small{display:block;font-size:12px;margin-top:3px}
+.careerLink b,.jobRow b{display:block;font-size:15px}
+.careerLink strong,.jobRow strong{white-space:nowrap;font-size:14px;color:var(--a)}
+.careerLink strong{font-size:23px}
+.jobHint{display:block;color:var(--a);font-weight:600;font-size:14px;text-align:left}
+.quote+.jobHint{margin-top:-10px}
+.position,.careerGoal{padding:15px;border:1px solid var(--line);background:var(--panel);border-radius:16px}
+.position{background:linear-gradient(120deg,#1e3839,#192830)}
+.position h2,.flex h2{font-size:18px;line-height:1.2;overflow-wrap:anywhere}
+.ratePair{display:flex;gap:10px;margin:14px 0 5px}
+.ratePair span{flex:1}
+.ratePair b{display:block;font-size:20px}
+.ratePair span:first-child b{color:var(--a)}
+.careerGoal .track{height:5px;border-radius:5px}
+.careerGoal p{font-size:14px;margin:14px 0 3px}
+dialog:has([data-act=confirmTrack]) #close{background:var(--panel);border:1px solid var(--line);color:var(--fg)}
+#sheet td.labJob{white-space:normal;overflow-wrap:anywhere;font-size:12px}
+@media(max-width:365px){header{gap:6px}header strong{font-size:18px;gap:5px}header span{padding-right:6px}header b{font-size:13px}.wallet{gap:4px}.jobRow{gap:7px}.jobRow b{font-size:13px}.jobRow strong{font-size:12px}}

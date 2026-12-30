@@ -1,3 +1,4 @@
+import {newCareer,startWorkday,workTerms,isShift,shiftProgress,recordCareer} from './career.js'
 import {newHome,homeSnapshot,furnishing,useHome,closeHome,bedding} from './home.js'
 import {newMind,settleMind,closeMind,wakeMind,dailyPenalty,enjoyment} from './psyche.js'
 import {newVitals,settleStage,settleWeight,nightForecast,afterNight} from './physiology.js'
@@ -43,7 +44,7 @@ export const clamp = x => Math.min(100,Math.max(0,x))
 export const cap = s => Math.min(30, 12+Math.floor(s.practice/2))
 export function create(seed=2,{plan,times}={}) {
   const s = {
-    home:newHome(), mind:newMind(), vitals:newVitals(), nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
+    career:newCareer(), home:newHome(), mind:newMind(), vitals:newVitals(), nextTimes:[...baseline], pauseMode:"", seed, day:1, i:0, elapsed:0, energy:66, mood:62, money:15000,
     will:12, practice:0, skill:0, body:55, rent:800,
     habits:Object.fromEntries(Object.entries(activities).map(([k,a])=>[k,a[6]])),
     plan:['wake','cook','book','work','cook','work','sport','cook','study','chat','sleep'],
@@ -70,6 +71,7 @@ function begin(s) {
   s.parts={}
   s.directed={}
   s.pending=0
+  s.course=s.career.target
   s.place=homeSnapshot(s.home)
   s.intent=s.home.cleanAt===s.i?'tidy':s.plan[s.i]
   if(s.home.cleanAt===s.i)s.home.cleanAt=null
@@ -102,11 +104,12 @@ export function effects(s,key,fraction=1) {
   const [,,energy,mood,cash]=activities[key]
   const bonus=furnishing(s.place,key)
   const q=quality(s,key)
-  const scale=['work','slow','stall'].includes(key)?minutesIn(s)/240:
+  const job=workTerms(s.career,key)
+  const scale=isShift(key)?minutesIn(s)/240:
     key==='nap'||key==='sleep'?Math.min(1.5,minutesIn(s)/30):1
-  return {energy:Math.round((energy*(q>1?1.15:1)+bonus.energy)*fraction*scale),
+  return {energy:Math.round(((energy+job.energy)*(q>1?1.15:1)+bonus.energy)*fraction*scale),
     mood:Math.round((enjoyment(s.mind,key,mood)*(mood>0?q:1)+bonus.mood)*fraction),
-    money:Math.round((cash+bonus.price+(key==='work'?Math.min(500,s.skill*25):0))*fraction*q*scale*bonus.pay)}
+    money:Math.round(((job.cash??cash)+bonus.price)*fraction*q*scale*bonus.pay)}
 }
 export function gains(s,key) {
   const q=quality(s,key)
@@ -140,7 +143,7 @@ export function tick(s,ms,mode="") {
   }
 }
 function feelings(s,p,chunks,duration,changed,q){
-  return settleMind(p,{day:s.day,index:s.i,minutes:minutesIn(s),chunks,duration,changed,q,drift:s.drift,lowEnergy:s.energy<35})
+  return settleMind(p,{day:s.day,index:s.i,minutes:minutesIn(s),chunks,duration,changed,q,drift:s.drift,lowEnergy:s.energy<35,jobStress:shiftProgress(s.career,chunks,duration,minutesIn(s)).stress})
 }
 // Preview a full stage without touching the real memory or RNG.
 export function previewAction(s,k){
@@ -179,8 +182,13 @@ function finish(s) {
     if(key==='study') s.skill+=growth
     if(key==='sport') s.body=clamp(s.body+growth)
   }
+  const career=recordCareer(s.career,{
+    course:s.course,study:key==='study' && sustained?growth:0,
+    practice:shiftProgress(s.career,chunks,duration,minutesIn(s)).practice,
+    pay:isShift(key)?delta.money:0
+  })
   if(changed)s.changes++
-  s.log.push({order,emotion,stage,key,auto:s.auto,intent:s.intent,chunks,delta,duration,q,sustained,
+  s.log.push({career,order,emotion,stage,key,auto:s.auto,intent:s.intent,chunks,delta,duration,q,sustained,
     reason:s.reason,drift:s.drift,changed:!!changed})
   if(s.i<slots.length-1) {
     s.i++
@@ -200,7 +208,11 @@ function finish(s) {
   s.mood=clamp(s.mood+home.mood)
   s.mind.stress=clamp(s.mind.stress+home.stress)
   const mind=closeMind(s.mind,s.vitals.debt,s.money<0)
-  s.history.unshift({home,mind,nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
+  const workday={job:s.career.job,rank:s.career.rank,
+    pay:s.log.reduce((n,r)=>n+(isShift(r.key)?r.delta.money:0),0),
+    study:s.skill-s.opening.skill,
+    practice:s.log.reduce((n,r)=>n+(r.career?.practice||0),0)}
+  s.history.unshift({workday,home,mind,nutrition,night:s.vitals.night,day:s.day,net:s.money-s.opening.money,trained,changed:practiced,
     count:s.log.filter(r=>r.key===r.intent && r.sustained).length})
   s.history.length=Math.min(14,s.history.length)
 }
@@ -208,6 +220,7 @@ export function tomorrow(s) {
   if(!s.done) return
   const forecast=previewNight(s)
   s.day++
+  startWorkday(s.career,s.day)
   s.i=0
   s.done=false
   s.vitals=afterNight(s.vitals,forecast)
@@ -228,6 +241,7 @@ function recordStage(v,day,index,minutes,chunks,duration,effort){
 // from today's log. Earlier days have no food records.
 export function upgradeSave(saved){
   const s=structuredClone(saved)
+  if(!s.career){s.career=newCareer(s.skill);s.course=s.career.target}
   if(!s.home){s.home=newHome();s.place=homeSnapshot(s.home)}
   if(!s.mind){
     s.mind=newMind()
