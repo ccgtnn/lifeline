@@ -41,6 +41,8 @@ export function buyBasket(s,request,automatic=false){
 }
 export function openMarket(s){
   const m=s.market
+  m.mishapsEnabled=true
+  m.mishap=null
   m.receipts=[]
   m.decision=null
   if(s.day%7===1)m.spent=0
@@ -101,9 +103,13 @@ export function settleTreat(s){
 export function statement(s){
   const last=s.housing.last
   const deal=last?.day===s.day&&!last.failed?last:null
-  const out={owned:s.housing.owned,sale:deal?.sale||0,purchase:deal?.price||0,move:deal?.fee||0,travel:s.city.trip?.fare||0,pay:0,food:0,baskets:0,home:0,fun:0,rent:0,phone:0}
+  const incident=s.log[2]?.incident||null
+  const allowance=s.timeOff?.today?.pay||0
+  const out={excursion:s.trips?.active?.paid||0,allowance,gifts:s.log.reduce((sum,r)=>sum+(r.contacts||[]).reduce((n,c)=>n+(c.kind==='gift'?c.price:0),0),0),gig:s.log[9]?.gig||null,incident,owned:s.housing.owned,sale:deal?.sale||0,purchase:deal?.price||0,move:deal?.fee||0,travel:s.city.trip?.fare||0,pay:allowance,food:0,baskets:0,home:0,fun:0,rent:0,phone:0}
   for(const r of s.log){
+    if(r.incident)continue
     if(r.delta.money>0)out.pay+=r.delta.money
+    else if(r.excursion)out.excursion+=r.excursion.paid
     else if(r.visit)out.travel+=r.visit.fare
     else if(r.treat)out.fun+=r.treat.price
     else out.food-=r.delta.money
@@ -114,7 +120,49 @@ export function statement(s){
     out.rent=s.rent
     out.phone=s.history[0]?.day===s.day&&!s.history[0].finance?0:bills(s.day)
   }
-  out.cost=out.purchase+out.move+out.travel+out.food+out.baskets+out.home+out.fun+out.rent+out.phone
+  out.cost=out.excursion+out.gifts+(incident?.paid||0)+out.purchase+out.move+out.travel+out.food+out.baskets+out.home+out.fun+out.rent+out.phone
   out.net=out.pay+out.sale-out.cost
   return out
+}
+
+// Small household mishaps. Use the existing stage seed, never roll in a view.
+const mishaps=[
+  {title:'У мышки западает кнопка',buyLabel:'Новая мышка',fallback:'Почистить старую',price:850,energy:6},
+  {title:'Разошлась молния на рюкзаке',buyLabel:'Мастерская',fallback:'Поджать бегунок',price:520,energy:4},
+  {title:'Протекает кран',buyLabel:'Вызов мастера',fallback:'Сменить прокладку самому',price:1200,energy:9},
+  {title:'Сломалась ножка стула',buyLabel:'Ремонт в мастерской',fallback:'Укрепить уголком',price:740,energy:7}
+]
+export function planMishap(s){
+  const m=s.market
+  if(s.i!==2||!m.mishapsEnabled||m.mishap||s.day<4)return
+  if(s.history.some(h=>h.day>s.day-6&&h.finance?.incident))return
+  if((s.seed>>>8)%100>=22)return
+  const last=s.history.find(h=>h.finance?.incident)?.finance.incident
+  const choices=mishaps.filter(x=>x.title!==last?.title)
+  const item=choices[(s.seed>>>16)%choices.length]
+  const tired=s.energy<45||s.mind.stress>=50||s.recovery.level>0
+  const buffer=s.money-reserved(s)-item.price
+  const pay=buffer>=0&&(tired||buffer>=3000)
+  m.mishap={...item,pay,changed:false,reason:pay?(tired?'Миша бережёт силы':'Денег хватает с запасом'):'Миша экономит'}
+}
+export function mishapChoice(s){
+  const d=s.market.mishap
+  if(!d||s.done||s.i!==2)return null
+  const blocked=s.money-d.price<reserved(s)
+  return {...d,blocked,buy:!blocked&&(d.pay!==d.changed)}
+}
+export function toggleMishap(s){
+  const d=mishapChoice(s)
+  if(!d||(!d.changed&&(d.blocked||!s.will)))return false
+  s.will+=d.changed?1:-1
+  s.market.mishap.changed=!d.changed
+  return true
+}
+export function settleMishap(s){
+  const d=mishapChoice(s)
+  if(!d)return null
+  s.market.mishap=null
+  if(d.blocked&&d.changed)s.will++
+  return {title:d.title,action:d.buy?d.buyLabel:d.fallback,paid:d.buy?d.price:0,
+    energy:d.buy?0:d.energy,reason:d.blocked?'Резерв на счета':d.changed?'Твоё решение':d.reason}
 }

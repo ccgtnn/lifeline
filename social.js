@@ -1,3 +1,5 @@
+import {pendingOccasion,markOccasion,occasionTitle} from './occasions.js'
+import {finishGift} from './gifts.js'
 import {cityDay,routeFor} from './city.js'
 import {activeRequest,helpReward,requestStory} from './requests.js'
 
@@ -49,9 +51,27 @@ export function personAt(place,day){
 export function available(id,day,i){
   return i===8?!isOut(id,day):people[id].free.includes(i)
 }
+const apologies={
+  alex:['Я у доски полчаса просидел один. Даже фигуры расставил.','Ладно, проехали. В следующий раз сразу напиши, если планы поменяются.'],
+  vika:['Я ждала тебя у воды, пока не погас последний свет.','Спасибо, что объяснил. Давай на следующую съёмку договоримся заново.'],
+  sonya:['Я держала для тебя место до самого конца встречи.','Хорошо, что мы поговорили. Книгу я тебе всё-таки отложила.'],
+  tim:['Я три раза выходил со сцены посмотреть, не пришёл ли ты.','Мир. Только в следующий раз дай знать до концерта, ладно?']
+}
+export function waitingFriend(s){
+  const friends=s.social.friends
+  return Object.keys(friends).filter(id=>friends[id].missedDay)
+    .sort((a,b)=>friends[a].missedDay-friends[b].missedDay)[0]
+}
+export function canApologize(s){
+  return !s.done&&s.social.friends[s.social.caller]?.missedDay<s.day
+}
 export function nextCaller(s){
   const a=s.social
   if(a.preferred)return a.preferred
+  const waiting=waitingFriend(s)
+  if(waiting&&a.friends[waiting].missedDay<s.day)return waiting
+  const event=pendingOccasion(s)
+  if(event)return event.id
   return Object.keys(a.friends).sort((x,y)=>Number(available(y,s.day,s.i))-Number(available(x,s.day,s.i))||a.friends[x].last-a.friends[y].last)[0]
 }
 export function preferCall(s,id){
@@ -64,10 +84,11 @@ export function preferCall(s,id){
 export function socialMorning(s){
   const a=s.social
   a.invite=null
+  a.gift=null
   for(const f of Object.values(a.friends)){
     if(s.day-f.last>4)f.points=Math.max(1,f.points-2)
   }
-  const ids=Object.keys(a.friends).filter(id=>isOut(id,s.day)&&a.friends[id].points>=10)
+  const ids=Object.keys(a.friends).filter(id=>!a.friends[id].missedDay&&isOut(id,s.day)&&a.friends[id].points>=10)
   if(ids.length&&s.day%2===1){
     const id=ids[Math.floor(s.day/2)%ids.length]
     a.invite={id,status:'open',added:false}
@@ -99,26 +120,52 @@ export function answerInvite(s,answer){
 }
 function rememberContact(s,id,kind,points,line){
   const a=s.social,f=a.friends[id],old=f.points
+  // A late message can't undo a missed meeting in the same stage.
+  const resolving=f.missedDay&&['meet','call','text'].includes(kind)
+  const reconciled=resolving&&f.missedDay<s.day
+  if(resolving){
+    points=0
+    line=reconciled?apologies[id][1]:'Мне нужно время. Давай завтра.'
+    if(reconciled)delete f.missedDay
+  }
+  const event=!resolving&&markOccasion(s,id,kind)
+  if(event){
+    points+=4
+    line=event.reply
+  }
   f.points=Math.max(1,socialClamp(old+points))
-  if(f.points>=75&&!f.trusted){
+  if(!resolving&&f.points>=75&&!f.trusted){
     f.trusted=true
-    line=(kind==='help'?line+'. ':'')+people[id].close
+    line=(kind==='help'?line+'. ':kind==='gift'||event?line+' ':'')+people[id].close
   }
   if(kind!=='missed'&&kind!=='decline')f.last=s.day
   f.line=line
   const n={day:s.day,id,kind,line,gain:f.points-old}
+  if(event)n.occasion=occasionTitle(event)
+  if(reconciled)n.reconciled=true
   a.notes=[n,...a.notes].slice(0,12)
   return n
 }
-export function socialStage(s,key,sustained,visit){
+export function socialStage(s,key,sustained,visit,excursion){
   const a=s.social,inv=a.invite,notes=[]
   const id=visit?.success&&personAt(visit.id,s.day)
+  if(excursion?.paid&&excursion.friend){
+    const who=excursion.friend
+    a.friends[who].meetings++
+    const n=rememberContact(s,who,'meet',excursion.gain,'Спасибо за компанию! Давай ещё куда-нибудь выберемся.')
+    n.outing=excursion.id
+    notes.push(n)
+    a.lonely=socialClamp(a.lonely-22)
+  }
   if(s.i===8&&inv?.status==='open')inv.status='expired'
   if(s.i===8&&inv?.status==='accepted'){
     if(inv.id===id)inv.status='met'
     else{
       inv.status='missed'
-      notes.push(rememberContact(s,inv.id,'missed',-5,'Мы же договорились… В следующий раз предупреди, ладно?'))
+      a.friends[inv.id].missedDay=s.day
+      const missed=rememberContact(s,inv.id,'missed',-5,apologies[inv.id][0])
+      missed.conflict=true
+      notes.push(missed)
     }
   }
   if(id){
@@ -129,6 +176,13 @@ export function socialStage(s,key,sustained,visit){
     f.meetings++
     notes.push(rememberContact(s,id,first?'new':'meet',first?15:inv?.status==='met'?12:8,line))
     a.lonely=socialClamp(a.lonely-22)
+  }
+  const gift=finishGift(s,id)
+  if(gift){
+    const n=rememberContact(s,id,'gift',6,gift.line)
+    n.title=gift.title
+    n.price=gift.price
+    notes.push(n)
   }
   if(key==='chat'&&sustained){
     const who=a.caller,f=a.friends[who],p=people[who]
@@ -158,10 +212,10 @@ export function socialStage(s,key,sustained,visit){
 export function socialNight(s){
   const a=s.social,notes=a.notes.filter(n=>n.day===s.day)
   if(!notes.some(n=>n.kind!=='missed'&&n.kind!=='decline'))a.lonely=socialClamp(a.lonely+9)
-  const support=notes.some(n=>['call','meet'].includes(n.kind)&&a.friends[n.id].points>=75)
+  const support=notes.some(n=>['call','meet'].includes(n.kind)&&!a.friends[n.id].missedDay&&a.friends[n.id].points>=75)
   const stress=a.lonely>=80?7:a.lonely>=60?3:support?-Math.min(4,s.mind.stress):0
   s.mind.stress=socialClamp(s.mind.stress+stress)
-  return {lonely:a.lonely,stress,notes}
+  return {lonely:a.lonely,stress,notes,occasion:a.occasion??null}
 }
 
 // At dinner Misha may reply on his own. Never displace a saved outing.

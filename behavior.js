@@ -1,4 +1,8 @@
-import {people} from './social.js'
+import {hobbyBias} from './hobbies.js'
+import {recoveryBias,restShift} from './recovery.js'
+import {pendingOccasion} from './occasions.js'
+import {gigBias} from './gigs.js'
+import {people,waitingFriend} from './social.js'
 import {homeBias} from './home.js'
 import {motives,strainOf} from './psyche.js'
 import {bodyBias,drag} from './physiology.js'
@@ -32,12 +36,13 @@ export function choose(s,keys) {
     initiative=ideas[roll(s,ideas.length)]
   }
   s.ranking=keys.filter(k=>k!=='walk'||(s.city.route&&!s.city.route.reason)).map(key=>{
+    const interest=hobbyBias(s,key)
     const habit=s.habits[key]
     const plan=key===s.intent ? 18 : 0
     const chain=links[previous]?.[key]||0
     const desire=key===initiative?68:0
     const strain=plan ? resistance*5 : 0
-    let state=0
+    let state=recoveryBias(s,key)
     if(tired && ['nap','rest','order','slow','sleep'].includes(key)) state+=22
     if(tired && ['sport','study','work','wake'].includes(key)) state-=18
     if(low && ['scroll','chat','order','stall'].includes(key)) state+=17
@@ -47,8 +52,16 @@ export function choose(s,keys) {
     const home=homeBias(s.place,key)
     const physical=bodyBias(s.vitals,key)
     // Reuse the evening seed so adding a destination does not reroll other actions.
-    const impulse=key==='walk'||key==='help'?(s.seed>>>8)%31-15:roll(s,31)-15
+    const impulse=key==='excursion'||key==='walk'||key==='help'||key==='gig'||(key==='rest'&&restShift(s))?(s.seed>>>8)%31-15:roll(s,31)-15
     let social=key==='chat'&&s.social.lonely>=50?Math.round(s.social.lonely/4):0
+    const makeUp=key==='chat'&&s.social.friends[waitingFriend(s)]?.missedDay<s.day?36:0
+    const occasion=key==='chat'&&s.i===6&&pendingOccasion(s)?.id===s.social.caller?18:0
+    if(key==='excursion'){
+      const q=s.trips.active
+      if(q.friend)social+=12
+      state+=24+(s.mind.stress>=35?12:0)-(tired?35:0)-s.recovery.level*7-(s.money<q.price+3000?25:0)
+    }
+    if(key==='gig')state+=gigBias(s)
     if(key==='help'){
       social=Math.round(s.social.friends[s.social.request.id].points/2)
       state+=Math.round((s.energy-50)/2-s.mind.stress/5)
@@ -60,8 +73,8 @@ export function choose(s,keys) {
       if(s.city.visits[s.city.route.id]===undefined)state+=6
       if(s.city.route.fare&&s.money<2000)state-=20
     }
-    return {key,habit,plan,chain,desire,strain,state,impulse,
-      physical,mind,home,social,score:social+home+mind.total+physical+habit+plan+state+impulse+chain+desire-strain}
+    return {key,interest,habit,plan,chain,desire,strain,state,impulse,
+      physical,mind,home,social,makeUp,occasion,score:interest+occasion+makeUp+social+home+mind.total+physical+habit+plan+state+impulse+chain+desire-strain}
   }).sort((a,b)=>b.score-a.score)
   const best=s.ranking[0]
   s.auto=s.current=best.key

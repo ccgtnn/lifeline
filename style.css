@@ -306,3 +306,126 @@ dialog:has([data-act=confirmBasket]) #close{background:var(--panel);color:var(--
 .requestChoice small,.requestCard>small{display:block;font-size:12px}
 .requestCard>small{margin-top:7px;color:#c0d5e8}
 @media(max-width:360px){.requestCard{padding:9px}.requestChoice .decide{max-width:50%}.requestCard .resident small{font-size:12px}}
+.surprise{display:grid;gap:5px;padding:12px 14px;margin:10px 0;border-radius:15px;background:linear-gradient(110deg,#393029,#25292a);border:1px solid #70513c;font-size:14px}
+.surprise small:first-child{color:var(--warm)}
+.surprise small{font-size:12px}
+.surprise b{font-size:16px}
+.surprise .decide{margin:4px 0;color:#ffd5ac;background:#48392c}
+.gig{display:grid;gap:5px;padding:11px 13px;margin:6px 0 12px;background:linear-gradient(115deg,#1f4140,#1a2e33);border:1px solid #43665e;border-radius:15px;font-size:14px}
+.gig div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.gig div:last-of-type{padding-top:6px;border-top:1px solid #415c58}
+.gig small,.gig span{font-size:12px;color:#c1d7d5}
+.gig b,.gig button{color:var(--a);white-space:nowrap}
+.gig button{border-color:#548780;background:#163532}
+.giftCard{padding:11px 13px;margin:6px 0 12px;background:linear-gradient(115deg,#413435,#292c35);border:1px solid #765657;border-radius:15px;font-size:14px}
+.giftCard .resident{margin:8px 0;gap:10px}
+.giftCard .resident small{color:#e0c8c4}
+.giftCard .portrait{width:38px;height:38px}
+.giftChoice{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid #614d50}
+.giftChoice span{min-width:0}
+.giftChoice small,.giftCard>small{display:block;font-size:12px}
+.giftChoice .decide{flex:none;max-width:50%;background:#4a383b;border-color:#976c63;color:#ffd7c2}
+.occasion{display:grid;gap:9px;margin:6px 0 12px;padding:12px 14px;background:linear-gradient(115deg,#30334a,#1c2936);border:1px solid #595b80;border-radius:15px;font-size:14px;line-height:1.4}
+.occasion .resident{margin:0;gap:10px}
+.occasion .resident small,.occasion>small{color:#dbc7ff}
+.occasion .portrait{width:40px;height:40px}
+.occasionAction{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.occasionAction small{font-size:12px;color:#c9cee0}
+.occasionAction .decide{flex:none;max-width:55%;color:#f1ddff;background:#49395d;border-color:#8874a3}
+.weekPanel{display:grid;gap:10px;background:linear-gradient(115deg,#1b3537,#17252e);border:1px solid #345256;padding:14px;margin-bottom:14px;border-radius:18px;font-size:14px}
+.weekPanel .pauseMode b{color:var(--fg)}
+.weekPanel .pauseMode select{min-width:0;max-width:55%;font-size:13px;padding-inline:6px}
+.weekPanel small{display:block;font-size:12px;line-height:1.4;color:#b4c9ca}
+.weekStrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.weekStrip div{background:#ffffff0b;padding:7px 0;border-radius:10px}
+.weekStrip b{display:block;font-size:16px;margin:2px 0}
+.weekStrip span{font-size:10px}
+.weekStrip .weekend{background:#204941;color:#99f2d3}
+.weekStrip .holiday,.dayHoliday{color:#ffd5a4}
+.weekStrip .holiday{background:#49392e}
+.weekStrip .leave{background:#43385e;color:#e6d6ff}
+.leaveBox{border-top:1px solid #365158;padding-top:9px;display:grid;gap:7px}
+.weekPanel summary{color:var(--a);cursor:pointer;padding:6px 0;font-size:13px}
+.weekPanel details p{font-size:13px;color:#c3d6d7}
+.weekPanel details label{margin-top:8px}
+.offNotice{color:#99f2d3}
+@media(max-width:360px){.weekPanel{padding:10px}.weekPanel .pauseMode{font-size:13px;gap:5px}}
+.scene.away::before,.tripArt{background-image:url(excursions.webp)}
+.tripArt{display:block;aspect-ratio:1.5;background-size:200% 200%;background-position:var(--tile);background-repeat:no-repeat}
+.excursionLink{display:flex;align-items:center;gap:12px;text-align:left;width:100%;border-radius:14px;background:#213539;padding:9px 13px 9px 9px;margin:9px 0}
+.excursionLink i{width:69px;border-radius:9px;flex:none}
+.excursionLink span{font-weight:650;flex:1}
+.excursionLink small{display:block;font-weight:400}
+.excursionLink b{color:var(--a);font-size:22px}
+.tripsPage .pauseMode select{max-width:70%;min-width:0}
+.tripGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.tripCard{overflow:hidden;border-radius:15px;background:#203235;border:1px solid #3c5354;display:flex;flex-direction:column}
+.tripCard.chosen{border-color:var(--a)}
+.tripInfo{display:flex;flex:1;flex-direction:column;gap:4px;padding:9px;font-size:14px}
+.tripInfo b{line-height:1.25}
+.tripInfo small{font-size:12px;color:#c0d1d1}
+.tripInfo small:last-of-type{margin-bottom:5px}
+.tripInfo .decide{margin-top:auto;font-size:13px;padding:5px;color:var(--a);background:#16322f}
+.tripInfo .decide:disabled{color:var(--muted)}
+.tripBooked,.tripProgress{padding:10px 12px;border-radius:13px;background:#213d3e;margin:8px 0}
+.tripBooked{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+.tripProgress small{display:block;color:var(--a);margin-top:3px}
+@media(max-width:360px){.tripGrid{gap:7px}.tripInfo{padding:8px 6px;font-size:13px}.tripInfo small{font-size:11px}.tripInfo .decide{font-size:12px}}
+.companions{padding:12px;border:1px solid var(--line);border-radius:15px;background:var(--panel)}
+.companions .sub{margin:0 0 9px;flex-wrap:wrap;font-size:12px}
+.companions .sub b{color:var(--fg);font-size:15px}
+.companion,.tripProgress{display:flex;align-items:center;gap:10px}
+.companion{width:100%;text-align:left;border-radius:12px;border:1px solid transparent;padding:9px;background:#263a3d;margin-top:6px}
+.companion[aria-pressed=true]{background:#153731;border-color:var(--a)}
+.companion:disabled{background:#182628;color:#c2cccc}
+.companion strong{margin-left:auto;font-size:13px;color:var(--a)}
+.companion small{display:block;font-size:12px}
+.companion .portrait,.tripProgress .portrait{width:38px;height:38px}
+.companions p{margin:10px 2px 0;color:#ccdfdc;font-size:13px}
+.postcard{background:#233639}
+.postcard small{font-size:13px}
+@media(max-width:360px){.companion{gap:7px;padding:7px}.companions{padding:9px}.companion strong{font-size:12px}}
+.companion strong{max-width:78px;text-align:right}
+.tripBooked .link{max-width:95px;flex:none;text-align:right;line-height:1.25}
+.hobbyArt{display:block;aspect-ratio:1;border-radius:13px;background:url(hobbies.webp) var(--tile) / 200% 200% no-repeat}
+.hobbyTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.hobbyTabs button{display:flex;align-items:stretch;flex-direction:column;gap:3px;min-width:0;border:1px solid var(--line);border-radius:15px;background:var(--panel);padding-bottom:7px}
+.hobbyTabs button[aria-pressed=true]{border-color:var(--a);color:var(--a);background:#203e3b}
+.hobbyTabs b{font-size:clamp(10px,3vw,13px);margin-top:4px;font-weight:600}
+.hobbyTabs small{font-size:12px}
+.hobbyDetail{background:var(--panel);border-radius:16px;padding:14px;margin:12px 0}
+.hobbyDetail .line{margin:0;flex-wrap:wrap}
+.hobbyDetail p,.hobbyPlan{font-size:13px;margin:10px 0}
+.hobbyDetail .sub{margin:9px 0 4px}
+.hobbyDetail .wide{margin:10px 0 0;min-height:44px;font-size:14px;padding:8px}
+.hobbyDetail .lifeTrack{height:5px}
+.hobbyPlan{color:var(--a);line-height:1.55}
+.hobbyDetail>small,.hobbyMedal small,.hobbyPage details{display:block;font-size:13px;color:#b3c8c9}
+.hobbyMedal,.awardNotice{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:12px 0;font-size:14px;border-bottom:1px solid var(--line)}
+.hobbyMedal i{font-style:normal;display:grid;place-items:center;width:35px;height:35px;border-radius:50%;background:var(--panel);flex:none}
+.hobbyMedal.earned i{color:#ffce86;background:#433726;font-size:19px}
+.hobbyPage details{margin:18px 0}.hobbyPage summary{color:var(--a);cursor:pointer;min-height:44px}
+.hobbyPage details p{margin:0 0 12px}
+.awardNotice{background:#213638;border:1px solid #436360;padding:9px 12px;border-radius:15px;margin:10px 0;color:#ffcf8c}
+.awardNotice i{width:44px;flex:none;border-radius:10px}
+.awardNotice small{display:block;color:#c5d7d3}
+.awardNotice strong{margin-left:auto;color:var(--a);font-size:19px}
+@media(max-width:360px){.hobbyTabs{gap:4px}.hobbyDetail{padding:11px}.hobbyDetail .wide{font-size:13px}}
+.referralsLink{margin-bottom:10px;gap:10px;text-align:left}
+.referralsLink span{text-align:right}
+.contract,.networkRow,.workSample{padding:13px;margin:10px 0;border:1px solid #364e51;border-radius:15px;background:var(--panel)}
+.contract,.referralNote{background:linear-gradient(125deg,#234542,#1b3136);border-color:#476d66}
+.contract .portrait,.networkRow .portrait{width:45px;height:45px}
+.contract p,.workSample p{font-size:14px;margin:10px 0;color:#d3e3df}
+.contract .sub b,.referralNote em,.gig .contractCredit,.networkGate .met{font-style:normal;color:var(--a)}
+.contract .wide{margin:12px 0 0}
+.networkRow>small,.networkRow>b,.workSample summary b{display:block;margin-top:7px}
+.networkRow>small,.workSample small{font-size:13px}
+.networkGate{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0}
+.networkGate span{font-size:12px;border-radius:7px;padding:5px 7px;background:#122224;color:#ffcf93}
+.workSample summary{cursor:pointer;font-size:14px}
+.workSample[open] summary{margin-bottom:10px}
+.referralPage .value{color:var(--a)}
+.jobLeads{display:grid;gap:10px;background:var(--panel);border-radius:14px;padding:12px}
+.jobLeads small{display:block;color:#d1e4df}
+.nextJob .link{display:block;text-align:left}

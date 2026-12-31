@@ -1,20 +1,35 @@
+import {referralsPage,referralNote,courseCredit} from './referrals-ui.js'
+let referralBack=5
+import {pickHobby,interests} from './hobbies.js'
+import {hobbiesPage,hobbyNotice,hobbyLink,hobbyHistory,hobbyLog} from './hobbies-ui.js'
+let hobbyBack=2,selectedHobby=null
+import {inviteCompanion} from './companions.js'
+import {excursionLabel,excursionStatus,excursionLink,excursionPage,excursionPanel} from './excursions-ui.js'
+import {destinations,scheduleExcursion,syncExcursion} from './excursions.js'
+let tripBack=1,selectedTripDay=null
+import {coldRisk,restShift} from './recovery.js'
+import {timeOffNotice,weekPanel,offLabel} from './time-off-ui.js'
+import {dayBlock,freeBlock,upcomingDays,offOptions,bookLeave,planFreeBlock} from './time-off.js'
+import {stageOptions,plannedActivity} from './engine.js'
 import {lifeCard,lifeSheet} from './life-ui.js'
 import {fxHome,moveQuote,bookMove,cancelMove} from './housing.js'
 import {housingPage,moveSheet,moveNotice} from './housing-ui.js'
 let housingBack=4,ownMode=false,pendingMove=null
+import {toggleGift} from './gifts.js'
 import {activeRequest,helpProgress} from './requests.js'
-import {requestPause,requestPanel,requestNotice,requestHistory,friendsPage,socialLink,socialRecap,contactLabel} from './social-ui.js'
-import {people,available,answerInvite,preferCall} from './social.js'
+import {occasionPanel,occasionPause,occasionHistory,giftPanel,giftPause,giftHistory,conflictNotice,conflictHistory,requestPause,requestPanel,requestNotice,requestHistory,friendsPage,socialLink,socialRecap,contactLabel} from './social-ui.js'
+import {canApologize,people,available,answerInvite,preferCall} from './social.js'
 let friendsPrevious=0
 import {cityChip,cityThought,travelStatus,cityPage,walkNote} from './city-ui.js'
 import {places,canLeave,planVisit} from './city.js'
 import {leaveNow} from './engine.js'
 let cityPrevious=0
-import {basketOffer,buyBasket,setLimit,toggleTreat,statement} from './economy.js'
-import {foodSupply,basketSheet,marketReceipts,budgetPage,treatPanel,expenseRows} from './economy-ui.js'
+import {toggleMishap,basketOffer,buyBasket,setLimit,toggleTreat,statement} from './economy.js'
+import {mishapPause,mishapPanel,incidentLabel,foodSupply,basketSheet,marketReceipts,budgetPage,treatPanel,expenseRows} from './economy-ui.js'
 let pendingBasket=null
 import {professions,setGoal,topic,isShift,nextPosition} from './career.js'
-import {careersPage,careerLink,vacancy,jobTitle,jobEvent} from './career-ui.js'
+import {gigStatus} from './gigs.js'
+import {gigPanel,gigLabel,careersPage,careerLink,vacancy,jobTitle,jobEvent} from './career-ui.js'
 import {offer,transact,goods} from './home.js'
 import {planCleaning} from './engine.js'
 import {homeView,itemSheet,homeGuide} from './home-ui.js'
@@ -45,12 +60,12 @@ const rub=n=>n.toLocaleString('ru-RU')+' ₽'
 const sign=n=>n>0?'+'+n:String(n)
 const row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`
 const tabs=[['sun','Сегодня'],['plan','План'],['user','Герой'],['log','Журнал'],['house','Дом']]
-const key='lifeline-0.12'
+const key='lifeline-0.23'
 const modes=[['','Выкл.'],['drift','Отвлечения'],['plan','Все отклонения']]
 let stopped=''
 let s=create(), tab=0, playing=false, speed=1, resume=false
 try {
-  const data=JSON.parse(localStorage.getItem(key)??localStorage.getItem("lifeline-0.11")??localStorage.getItem("lifeline-0.10")??localStorage.getItem("lifeline-0.9")??localStorage.getItem("lifeline-0.8")??localStorage.getItem("lifeline-0.7")??localStorage.getItem("lifeline-0.6")??localStorage.getItem("lifeline-0.5")??localStorage.getItem("lifeline-0.4")??localStorage.getItem("lifeline-0.3")??localStorage.getItem("lifeline-0.2"))
+  const data=JSON.parse(localStorage.getItem(key)??localStorage.getItem('lifeline-0.22')??localStorage.getItem('lifeline-0.21')??localStorage.getItem('lifeline-0.20')??localStorage.getItem('lifeline-0.19')??localStorage.getItem('lifeline-0.18')??localStorage.getItem('lifeline-0.17')??localStorage.getItem('lifeline-0.16')??localStorage.getItem('lifeline-0.15')??localStorage.getItem('lifeline-0.14')??localStorage.getItem('lifeline-0.13')??localStorage.getItem('lifeline-0.12')??localStorage.getItem("lifeline-0.11")??localStorage.getItem("lifeline-0.10")??localStorage.getItem("lifeline-0.9")??localStorage.getItem("lifeline-0.8")??localStorage.getItem("lifeline-0.7")??localStorage.getItem("lifeline-0.6")??localStorage.getItem("lifeline-0.5")??localStorage.getItem("lifeline-0.4")??localStorage.getItem("lifeline-0.3")??localStorage.getItem("lifeline-0.2"))
   if(data && data.plan?.length===slots.length && data.ranking) s=upgradeSave(data)
 } catch { $('#warning').hidden=false }
 function save(){
@@ -70,7 +85,28 @@ function stats(){
 }
 const hours=n=>[Math.floor(n/60)?Math.floor(n/60)+' ч':'',n%60?n%60+' мин':''].filter(Boolean).join(' ')||'0 мин'
 const weight=g=>(g/1000).toFixed(1).replace('.',',')+' кг'
+function recoveryCard(){
+  const {level,cooldown}=s.recovery
+  if(!level&&cooldown!==7)return ''
+  const next=previewNight(s).recovery
+  const title=level?'Простуда · '+level+'/4':'Миша выздоровел'
+  const detail=!level?'Силы вернулись. Снова обычный режим.':s.done?
+    (next.level?'К утру останется '+next.level+' из 4':'К утру пройдёт'):
+    s.timeOff.today?'Сегодня без смен. Каждый час отдыха помогает восстановиться.':restShift(s)?'Можно отдохнуть вместо работы. За отдых нет оплаты и стажа.':'Вместо работы можно выбрать отдых. Каждый час помогает восстановиться.'
+  return `<button class="mindLink" data-act="health"><b>${title} ›</b><span>${detail}</span></button>`
+}
+function recoveryDetails(){
+  const r=s.recovery,n=previewNight(s)
+  if(!r.level)return `<h3>${r.cooldown===7?'Миша выздоровел':'Простуды нет'}</h3>
+    <p class="note">${r.cooldown?'Утренних проверок без риска · '+r.cooldown:'Риск на завтра · '+coldRisk(s,n)+'%. В игре риск растёт из-за недосыпа, пропусков еды и стресса.'}</p>`
+  return `<h3>Простуда · ${r.level}/4</h3>
+    ${row('Утренняя энергия','−'+5*r.level)}
+    ${row('Отдых за завершённые этапы',hours(Math.floor(r.rest)))}
+    ${row(s.done?'К утру':'Если лечь по плану',n.recovery.level?n.recovery.level+'/4':'Пройдёт')}
+    <p class="note">Каждую ночь простуда слабеет на 1. Сон от 7 часов с учётом качества даёт ещё 1. Каждый час занятия «Отдохнуть» даёт 1, максимум 2 за день. Можно пропустить часть смены, сохранив оплату за отработанное время.</p>`
+}
 function physicalNote(){
+  if(s.recovery.level)return 'Простуда · '+s.recovery.level+'/4'
   const {hungry,sleepy,sore}=condition(s.vitals)
   if(hungry)return 'Голод отвлекает'
   if(sleepy)return 'Не выспался'
@@ -106,7 +142,7 @@ function health(){
     if(r.stage.missed)return row(slots[i][1],'Пропущен')
     return r.stage.meals.map(m=>row(m.title,m.kcal+' ккал')).join('')
   }).join('')
-  return `<h2>Самочувствие Миши</h2>
+  return `<h2>Самочувствие Миши</h2>${recoveryDetails()}
     <h3>Сон и восстановление</h3>
     ${row('Прошлая ночь',hours(v.night))}${row('Качество сна',v.quality+'%')}${v.nap?row('Доспал утром',hours(v.nap)):''}
     ${row('Накопленный недосып',hours(v.debt))}${row('Готовность мышц',100-v.load+'%')}
@@ -167,7 +203,7 @@ function wishControl(){
   if(s.done)return '<p class="note">Сегодня не получилось. Завтра у Миши будет новое желание.</p>'
   const next=wishSlot(s)
   let text=''
-  if(slots[s.i][2].includes(p.wish)){
+  if(stageOptions(s).includes(p.wish)){
     const price=cost(s,p.wish)
     const enough=(s.parts[p.wish]||0)+span(s)-s.elapsed>=span(s)/2
     if(!enough)text='<p class="note">На этом этапе осталось слишком мало времени.</p>'
@@ -194,12 +230,21 @@ function mindView(){
     <small>Баллы показывают, насколько Мишу сейчас тянет повторить занятие. Влияние исчезает через шесть дней.</small>`
 }
 
-function taskLabel(i,job=s.career.job){
+function taskLabel(i,job=s.career.job,off=s.timeOff.today){
+  if(off){
+    if(i===2)return 'Утро'
+    if(i===3)return 'До обеда'
+    if(i===5)return 'После обеда'
+    if(i===6)return 'Ранний вечер'
+  }
   if(job!=='freelance' && (i===3||i===5))return i===3?'Утренняя смена':'Дневная смена'
   return slots[i][1]
 }
 function thought(){
   if(s.current==='walk')return cityThought(s)
+  if(s.current==='chat'&&s.social.friends[s.social.caller].missedDay){
+    return s.social.friends[s.social.caller].missedDay===s.day?'Надо было предупредить. Сейчас хотя бы объясню, куда пропал.':'Я подвёл человека. Извинюсь, пока опять не отложил.'
+  }
   if(s.current==='chat')return available(s.social.caller,s.day,s.i)?'Есть время поговорить. Интересно, что нового у друзей?':'Сейчас неудобно звонить. Лучше напишу пару строк.'
   if(s.current==='study')return 'Сегодня разбираю тему «'+topic(s.career,s.course)+'». Попробую сразу на практике.'
   if(s.current==='work' && s.career.job!=='freelance'){
@@ -227,12 +272,14 @@ function thought(){
 }
 function dayView(){
   if(s.done) return summary()
-  const keys=slots[s.i][2]
+  const keys=stageOptions(s).filter(k=>k!=='gig'||gigStatus(s)==='complete')
   const options=activeRequest(s)&&helpProgress(s)==='complete'?[...keys,'help']:keys
+  const conflict=conflictNotice(s)
   const label=taskLabel(s.i)
   const room=[0,2,0,1,2,1,3,2,3,3,0][s.i]
   const outside=s.current==='walk'
-  const pos=outside?places[s.city.route.id].pos:['left top','right top','left bottom','right bottom'][room]
+  const away=s.current==='excursion'
+  const pos=away?destinations[s.trips.active.id].pos:outside?places[s.city.route.id].pos:['left top','right top','left bottom','right bottom'][room]
   const tint=s.i===10?'#15134899':s.i===7?'#78361740':'transparent'
   const sorted=[s.current,...options.filter(k=>k!==s.current&&(k!=='walk'||s.city.route&&s.ranking.some(a=>a.key==='walk')))].sort((a,b)=>priority(b)-priority(a))
   function priority(k){return k===s.current?4:k===s.drift?.from?3.5:!s.mind.satisfied&&k===s.mind.wish?3:k===s.intent?2:k===s.auto?1:0}
@@ -241,7 +288,7 @@ function dayView(){
   const q=quality(s,s.current)
   const why=s.drift && s.current===natural?'Бросил дело на полпути':!s.drift && s.reason==='chain'&&s.current===natural?'После «'+name(s.log.at(-1).key)+'»':''
   const first=!s.elapsed && !s.i && !playing
-  return `<section class="scene${outside?' outside':''}" style="--pos:${pos};--tint:${tint}">
+  return `<section class="scene${away?' away':outside?' outside':''}" style="--pos:${pos};--tint:${tint}">
     <button class="wishTag" data-act="mind">${icon(s.mind.satisfied?'check':'heart')}<span><small>${s.mind.satisfied?'Исполнилось':s.reminder!=null?'Пауза в '+stamp(s.times[s.reminder]):'Желание дня'}</small>${name(s.mind.wish)}</span></button>
     ${cityChip(s)}
     <div class="timebar">
@@ -252,15 +299,25 @@ function dayView(){
     <div class="pad">${stats()}
     <div class="line"><button class="feeling" data-act="health"><b>Миша</b> <span>${physicalNote()} ›</span></button><button class="link" data-act="why">${icon('info')}Почему так?</button></div>
     ${stopped?'<div class="alert">Автопауза · '+stopped+'</div>':''}
-    ${activeRequest(s)?requestPanel(s):`<p class="quote">${why?'<small>'+why+'</small>':''}«${thought()}»</p>`}
+    ${hobbyNotice(s)}
+    ${excursionPanel(s)}
+    ${s.trips.active?'':s.gig?gigPanel(s):activeRequest(s)?requestPanel(s):s.social.gift&&s.i===8?giftPanel(s):s.social.occasion&&!s.social.occasion.via&&[2,6].includes(s.i)?'':`<p class="quote">${why?'<small>'+why+'</small>':''}«${thought()}»</p>`}
+    ${!s.i||freeBlock(s)?timeOffNotice(s):''}
+    ${!s.i||restShift(s)?recoveryCard():''}
+    ${occasionPanel(s)}
+    ${conflict}
+    ${referralNote(s)}
     ${s.i===0?requestNotice(s):''}
     ${s.i===0?moveNotice(s):''}
     ${s.home.clean<25?'<button class="link warm" data-tab="4">Дома беспорядок · '+s.home.clean+'% чистоты →</button>':''}
     ${isShift(s.current)||s.current==='study'?`<button class="jobHint" data-act="career">${s.current==='study'?'Курс · '+professions[s.course].course:jobTitle(s.career)} ›</button>`:''}
+    ${s.i===10&&s.log[9].gig?'<button class="jobHint" data-act="'+(s.log[9].gig.friend?'referrals':'budget')+'">'+gigLabel(s.log[9].gig)+' ›</button>':''}
+    ${mishapPanel(s)}
+    ${s.i===3&&s.log[2].incident?'<button class="jobHint" data-act="budget">'+incidentLabel(s.log[2].incident)+' ›</button>':''}
     ${treatPanel(s)}
     ${s.i===8&&s.city.route?'<button class="jobHint" data-act="city"><span class="tripLine">'+(outside?travelStatus(s):'Город · '+places[s.city.route.id].title)+' ›</span></button>':''}
     ${s.i===0&&!s.social.invite?walkNote(s):''}
-    ${s.i===0||s.i===8||s.i===7&&s.social.invite?.self||s.current==='chat'||s.log.at(-1)?.contacts?.length?socialLink(s):''}
+    ${s.i===0||s.i===8||s.i===7&&s.social.invite?.self||s.current==='chat'||s.log.at(-1)?.contacts?.length?conflict&&s.current==='chat'?'':socialLink(s):''}
     ${keys.includes('cook')?'<button class="jobHint" data-act="budget">'+foodSupply(s)+' · Магазин ›</button>':''}
     <div class="sub"><span>${origin}${['work','slow','sport','study','tidy'].includes(s.current)?' · '+effortName(q):''}</span><span id="partial"></span></div>
     ${sorted.map(option).join('')}
@@ -274,19 +331,21 @@ function option(k) {
   if(k==='walk'&&!selected&&!canLeave(s))return ''
   const {energy,mood,money,stress}=previewAction(s,k)
   const item=dish(s.i,k,s.day)
+  const interest=s.ranking.find(a=>a.key===k)?.interest
   const desired=!s.mind.satisfied && k===s.mind.wish
-  const detail=item?[item[0],item[1]+' ккал',k==='cook'&&!money?'Из запаса':money+' ₽'].join(' · '):[energy?'Энергия '+sign(energy):'',mood?'настроение '+sign(mood):'',money&&(isShift(k)||k==='walk')?sign(money)+' ₽':'',(desired||isShift(k)||k==='walk')&&stress?'стресс '+sign(stress):'',k==='sport'?'форма +'+gains(s,k):'',k==='sleep'?'+ '+hours(lengthAt(s.times,s.i))+' сна':'',k==='scroll'&&s.i===10?'хуже сон':'',k==='study'?'курс +'+gains(s,k):''].filter(Boolean).join(' · ')
+  const detail=item?[item[0],item[1]+' ккал',k==='cook'&&!money?'Из запаса':money+' ₽'].join(' · '):[energy?'Энергия '+sign(energy):'',mood?'настроение '+sign(mood):'',money&&(isShift(k)||k==='walk'||k==='gig'||k==='excursion')?sign(money)+' ₽':'',(desired||isShift(k)||k==='walk'||k==='gig'||k==='excursion')&&stress?'стресс '+sign(stress):'',k==='sport'?'форма +'+gains(s,k):'',k==='sleep'?'+ '+hours(lengthAt(s.times,s.i))+' сна':'',k==='scroll'&&s.i===10?'хуже сон':'',k==='study'?'курс +'+gains(s,k):''].filter(Boolean).join(' · ')
   return `<button class="option ${selected?'chosen':''}" data-key="${k}" ${selected||price>s.will+s.pending?'disabled':''}>
-    <span><b>${s.drift?.from===k&&!selected?'↩ ':''}${k==='walk'?'Выйти · '+places[s.city.route.id].title:k==='chat'?(available(s.social.caller,s.day,s.i)?'Позвонить':'Написать')+' · '+people[s.social.caller].name:name(k)}${desired?icon('heart'):''}</b><small>${k===s.intent?'<span class="warm">План</span> · ':''}${detail}</small></span>
+    <span><b>${s.drift?.from===k&&!selected?'↩ ':''}${k==='walk'?'Выйти · '+places[s.city.route.id].title:k==='chat'?(canApologize(s)?'Извиниться':available(s.social.caller,s.day,s.i)?'Позвонить':'Написать')+' · '+people[s.social.caller].name:name(k)}${desired?icon('heart'):''}</b><small>${interest?'<span class="warm">Увлечение +'+interest+'</span> · ':''}${k===s.intent?'<span class="warm">План</span> · ':''}${detail}</small></span>
     <span class="value">${selected?icon('check'):price?price+' '+icon('will'):'Сам'}</span></button>`
 }
 function clock(){
   if(tab || s.done)return
   $('.clock').textContent=nowAt(s)
+  if(s.trips.active)$('#tripStatus').textContent=excursionStatus(s)
   if(s.current==='walk'){
     $('.tripLine').textContent=travelStatus(s)+' ›'
     const quote='«'+cityThought(s)+'»'
-    if($('.quote').textContent!==quote)$('.quote').textContent=quote
+    if($('.quote')&&$('.quote').textContent!==quote)$('.quote').textContent=quote
   }
   else if(s.i===8&&!canLeave(s))$('[data-key="walk"]')?.remove()
   $('#partial').textContent=s.elapsed>0?'За весь этап':stamp(s.times[s.i])+' – '+end(s)
@@ -303,40 +362,49 @@ function timeControl(i){
 }
 function plan(){
   const nextJob=nextPosition(s.career).job
+  const off=upcomingDays(s,1)[0].off
   return `<div class="pad"><h1>План дня</h1>
+    ${weekPanel(s)}
+    ${excursionLink(s)}
     ${pauseSelect()}
     ${requestPause(s)}
+    ${giftPause(s)}
+    ${occasionPause(s)}
+    <label class="moneyToggle"><input type="checkbox" data-gigpause ${s.pauseGigs?'checked':''}>Пауза перед разовым заказом</label>
+    <label class="moneyToggle"><input type="checkbox" data-apologypause ${s.social.pauseApology?'checked':''}>Пауза перед утренним примирением</label>
+    ${mishapPause(s)}
     <p class="note">«Отвлечения» останавливают время, когда Миша бросает дело. «Все отклонения» также ловят выбор вне плана в начале этапа.</p>
     ${s.home.cleanAt!=null?'<button class="link" data-tab="4">Сегодня уборка в '+stamp(s.times[s.home.cleanAt])+' · изменить →</button>':''}
     <button class="jobHint" data-act="career">Уроки · ${professions[s.career.target].course} ›</button>
     ${s.social.invite?.status==='accepted'?'<button class="jobHint" data-act="friends">Встреча сегодня · '+people[s.social.invite.id].name+' ›</button>':''}
     <button class="jobHint" data-act="city">Город · ${s.plan[8]==='walk'?places[s.city.favorite].title:'выбрать маршрут'} ›</button>
-    <h3>Распорядок на завтра</h3>
+    <h3>Завтра · ${off?.title||'Рабочий день'}</h3>
     <p class="note">Сдвигай начало с шагом 15 минут. Соседние занятия изменят длительность. Время меняется с завтрашнего дня, выбор будущих занятий действует уже сегодня.</p>
     ${slots.map(([,title,keys],i)=>`<div class="slot">
-      <label for="slot${i}">${taskLabel(i,nextJob)} <small>· ${lengthAt(s.nextTimes,i)} мин</small></label>
-      <div>${timeControl(i)}<select data-slot="${i}" id="slot${i}">${keys.map(k=>`<option value="${k}" ${s.plan[i]===k?'selected':''}>${name(k)}</option>`).join('')}</select></div>
+      <label for="slot${i}">${taskLabel(i,nextJob,off)} <small>· ${lengthAt(s.nextTimes,i)} мин</small></label>
+      <div>${timeControl(i)}<select data-slot="${i}" id="slot${i}">${(off&&dayBlock(i)?offOptions:keys).map(k=>`<option value="${k}" ${plannedActivity(s,i,off)===k?'selected':''}>${name(k)}</option>`).join('')}</select></div>
       </div>`).join('')}
     <div class="slot"><label>Ночь по расписанию · ${hours(1440-s.nextTimes.at(-1)+s.nextTimes[0])}</label><div>${timeControl(11)}<small>Конец дня</small></div></div>
     ${s.done?bedtime():''}
     <p class="note">План сохраняется автоматически и повторяется каждый день. Текущий выбор меняется на экране «Сегодня».</p></div>`
 }
 function lab(){
-  const config={days:30,plan:s.plan,times:s.nextTimes,home:s.home,career:s.career,market:s.market,city:s.city,social:s.social,housing:s.housing}
+  const config={days:30,referrals:s.referrals,hobbies:s.hobbies,tripId:s.trips.booking?.id,tripFriend:s.trips.booking?.friend,timeOff:s.timeOff,plan:s.plan,times:s.nextTimes,home:s.home,career:s.career,market:s.market,city:s.city,social:s.social,housing:s.housing}
   const a=simulate(config),b=simulate({...config,guide:true})
   for(const result of [a,b]){result.weight=weight(result.weight);result.sleep=hours(result.sleep);result.position=professions[result.job].title+' · '+(result.rank+1)}
   const line=(label,k)=>`<tr><td>${label}</td><td>${a[k]}</td><td>${b[k]}</td></tr>`
   return `<h2>Лаборатория · 30 дней</h2><p>Два Миши с одинакового старта пробуют твой план. Первый живёт сам. Второго направляем в начале каждого этапа, пока хватает ✧.</p>
     <table><tr><th>За месяц</th><th>Сам</th><th>С игроком</th></tr>
-    ${line('Счастье в среднем','happiness')}${line('Заработано, ₽','pay')}${line('Траты, ₽','expenses')}${line('Жильё, ₽','housingCost')}${line('Из них на еду, ₽','food')}${line('На досуг, ₽','fun')}${line('Встречи','meetings')}${line('Звонки','calls')}${line('Просьб о помощи','requests')}${line('Из них выполнено','helped')}${line('Одиночество в среднем','lonely')}${line('Выходов в город','visits')}${line('Проезд, ₽','travel')}${line('Повышений','promotions')}<tr><td>Профессия и ступень</td><td class="labJob">${a.position}</td><td class="labJob">${b.position}</td></tr>
+    ${line('Счастье в среднем','happiness')}${line('Увлечения, мин','hobbyMinutes')}${line('Новых достижений','achievements')}${line('Заработано, ₽','pay')}${line('Из них подработка, ₽','gigPay')}${line('Выполнено разовых заказов','gigs')}${line('Предложений от друзей','recommended')}${line('Выполнено для друзей','contracts')}${line('Из подработки от друзей, ₽','referralPay')}${line('Баллов курса за заказы','courseBonus')}${line('Из них за отдых, ₽','allowance')}${line('Дней без смен','freeDays')}${line('Из них в отпуске','vacation')}${line('Траты, ₽','expenses')}${line('Жильё, ₽','housingCost')}${line('Из них на еду, ₽','food')}${line('На досуг, ₽','fun')}${line('Внеплановые расходы, ₽','unforeseen')}${line('Важных дат','occasions')}${line('Из них отмечено','celebrated')}${line('Встречи','meetings')}${line('Подарено','gifts')}${line('На подарки, ₽','giftCost')}${line('Звонки','calls')}${line('Ссоры','conflicts')}${line('Примирения','reconciled')}${line('Дней с простудой','sickDays')}${line('Просьб о помощи','requests')}${line('Из них выполнено','helped')}${line('Одиночество в среднем','lonely')}${line('За город','excursions')}${line('Из них с другом','sharedTrips')}${line('На поездки за город, ₽','tripCost')}${line('Выходов в город','visits')}${line('Проезд, ₽','travel')}${line('Повышений','promotions')}<tr><td>Профессия и ступень</td><td class="labJob">${a.position}</td><td class="labJob">${b.position}</td></tr>
     ${line('По плану из 330','matched')}${line('С тренировкой, дней','trained')}${line('Отвлечения','interruptions')}${line('Свои идеи','initiatives')}${line('Расход ✧','spent')}${line('Доход за вычетом трат, ₽','net')}${line('Форма в конце','body')}${line('Баллы курсов в конце','skill')}
     ${line('Желаний исполнено','wishesMet')}${line('Стресс в среднем','stress')}${line('Удовольствие в среднем','pleasure')}${line('Выгорание в конце','burnout')}
     ${line('Сон за ночь в среднем','sleep')}${line('Дней с недосыпом','debtDays')}${line('Пропущено приёмов пищи','missed')}${line('Итоговый вес','weight')}${line('Средняя чистота, %','clean')}${line('Уборок','chores')}</table>
-    <p class="note">Один тестовый сценарий. У обоих на старте 15 000 ₽ и вес 86 кг. Расчёт учитывает круг общения, текущую работу, обучение, обстановку и износ, а также запасы, автозакупку и выбранный лимит с начала новой недели. Без новых покупок для дома и ремонта. Прогресс твоего Миши не меняется.</p>`
+    <p class="note">Один тестовый сценарий. У обоих на старте 15 000 ₽ и вес 86 кг. Выполненные заказы друзей не повторяются. Уровни и выбранный на завтра приоритет действуют с начала расчёта. Расчёт учитывает круг общения, текущую работу, обучение, обстановку и износ, а также запасы, автозакупку и выбранный лимит с начала новой недели. График и запланированный отпуск учитываются со второго дня расчёта. Для поездки с другом выбирается первый общий свободный день ближайшей недели. Если такого дня нет, Миша пробует поехать один. Без новых покупок для дома и ремонта. Прогресс твоего Миши не меняется.</p>`
 }
 function profile(){
   return `<div class="pad"><h1>Миша, 25 лет</h1>
     <p class="muted">Екатеринбург · ${fxHome(s).district} · ${professions[s.career.job].title}</p>${lifeCard(s)}${stats()}
+    ${hobbyLink(s)}
     <button class="summaryFood" data-act="friends">Общение <span>Одиночество · ${s.social.lonely}/100 ›</span></button>
     <button class="summaryFood" data-act="city">Город <span>${Object.keys(s.city.visits).length} из 4 мест ›</span></button>
     ${careerLink(s.career)}
@@ -363,18 +431,25 @@ function journal(){
     ${moveNotice(s)}
     ${s.market.receipts.length?'<div class="box">'+marketReceipts(s)+'</div>':''}
     ${s.home.receipts.length?'<div class="box">'+receipts(s.home.receipts)+'</div>':''}
-    ${s.log.map((r,i)=>row(`<time>${stamp(s.times[i])}</time> · ${taskLabel(i)}${(r.contacts||[]).map(n=>'<small class="warm">'+contactLabel(n)+'</small>').join('')}${r.treat?'<small class="warm">'+r.treat.title+(r.treat.price?' · −'+rub(r.treat.price):' · пропустил')+' · '+r.treat.reason+'</small>':''}${r.used?'<small>Из запаса на '+rub(r.used)+'</small>':''}${r.visit?'<small>'+places[r.visit.id].title+' · проезд '+rub(r.visit.fare)+'</small>':r.delta.money<0&&!r.treat?'<small>Еда · −'+rub(-r.delta.money)+'</small>':''}${r.career?.study?'<small class="value">'+professions[r.career.course].course+' +'+r.career.study+'</small>':''}${r.career?.pay?'<small class="value">+'+rub(r.career.pay)+' · '+hours(r.career.practice)+' практики</small>':''}${r.emotion?.fulfilled?'<small class="value">Желание исполнилось</small>':''}<small>План · ${name(r.intent)}</small><small>Миша · ${name(r.auto)}</small><small class="warm">${r.reason==='initiative'?'Своя идея':r.reason==='chain'?'Цепочка привычек':''}</small>${r.drift?'<small>Отвлёкся · '+name(r.drift.to)+'</small>':''}<small>${['work','slow','sport','study','tidy'].includes(r.key)?effortName(r.q):''}</small>${r.order?'<small>Чистота '+sign(r.order)+'</small>':''}${r.emotion?.stress?'<small>Стресс '+sign(r.emotion.stress)+'</small>':''}`,r.chunks.map(([k,t])=>`<b>${name(k)}</b><small>${Math.round(t/r.duration*100)}% этапа</small>`).join(''))).join('')||'<p class="muted">После первого этапа здесь появятся план, выбор Миши и результат.</p>'}
+    ${s.log.map((r,i)=>row(`<time>${stamp(s.times[i])}</time> · ${taskLabel(i)}${hobbyLog(r.hobby)}${(r.contacts||[]).map(n=>'<small class="warm">'+contactLabel(n)+'</small>').join('')}${r.excursion?'<small class="warm">'+excursionLabel(r.excursion)+'</small>':''}${r.gig?'<small class="warm">'+gigLabel(r.gig)+'</small>':''}${r.incident?'<small class="warm">'+incidentLabel(r.incident)+' · '+r.incident.reason+'</small>':''}${r.treat?'<small class="warm">'+r.treat.title+(r.treat.price?' · −'+rub(r.treat.price):' · пропустил')+' · '+r.treat.reason+'</small>':''}${r.used?'<small>Из запаса на '+rub(r.used)+'</small>':''}${r.visit?'<small>'+places[r.visit.id].title+' · проезд '+rub(r.visit.fare)+'</small>':r.delta.money<0&&!r.treat&&!r.incident&&!r.excursion?'<small>Еда · −'+rub(-r.delta.money)+'</small>':''}${r.career?.study?'<small class="value">'+professions[r.career.course].course+' +'+r.career.study+'</small>':''}${r.career?.pay?'<small class="value">+'+rub(r.career.pay)+' · '+hours(r.career.practice)+' практики</small>':''}${r.emotion?.fulfilled?'<small class="value">Желание исполнилось</small>':''}<small>План · ${name(r.intent)}</small><small>Миша · ${name(r.auto)}</small><small class="warm">${r.reason==='initiative'?'Своя идея':r.reason==='chain'?'Цепочка привычек':''}</small>${r.drift?'<small>Отвлёкся · '+name(r.drift.to)+'</small>':''}<small>${['work','slow','sport','study','tidy'].includes(r.key)?effortName(r.q):''}</small>${r.order?'<small>Чистота '+sign(r.order)+'</small>':''}${r.emotion?.stress?'<small>Стресс '+sign(r.emotion.stress)+'</small>':''}`,r.chunks.map(([k,t])=>`<b>${name(k)}</b><small>${Math.round(t/r.duration*100)}% этапа</small>`).join(''))).join('')||'<p class="muted">После первого этапа здесь появятся план, выбор Миши и результат.</p>'}
     <button class="link" data-act="health">Питание и динамика веса →</button>
     <button class="link" data-act="mind">Эмоциональная память →</button>
-    <h3>Последние дни</h3>${s.history.map(h=>row('День '+h.day+' · '+h.count+'/11 по плану'+(h.life?'<small>Счастье · '+h.life.score+'</small>':'')+(h.trained?'<small>Тренировка</small>':'')+(h.mind?'<small>Стресс '+h.mind.stress+' · Выгорание '+h.mind.burnout+'</small>':'')+(h.workday?'<small>'+jobTitle(h.workday)+' · '+rub(h.workday.pay)+'</small>':'')+requestHistory(h)+(h.social?'<small>Одиночество · '+h.social.lonely+'</small>':'')+(h.visit?'<small>'+places[h.visit.id].title+' · '+h.visit.stay+' мин</small>':'')+(h.home?.spent?'<small>На дом · '+rub(h.home.spent)+'</small>':'')+(h.nutrition?'<small>'+weight(h.nutrition.grams)+' · '+h.nutrition.kcal+' ккал</small>':''),sign(h.net)+' ₽')).join('')||'<p class="muted">Первый день ещё идёт.</p>'}</div>`
+    <h3>Последние дни</h3>${s.history.map(h=>row('День '+h.day+' · '+h.count+'/11 по плану'+hobbyHistory(h.hobbies)+(h.life?'<small>Счастье · '+h.life.score+'</small>':'')+(h.trained?'<small>Тренировка</small>':'')+(h.mind?'<small>Стресс '+h.mind.stress+' · Выгорание '+h.mind.burnout+'</small>':'')+(h.excursion?'<small>'+excursionLabel(h.excursion)+'</small>':'')+(h.workday?.off?'<small>'+offLabel(h.workday.off)+'</small>':'')+(h.workday?'<small>'+jobTitle(h.workday)+' · '+rub(h.workday.pay)+'</small>':'')+(h.recovery?.level?'<small>Простуда · '+h.recovery.level+'/4 · отдых '+Math.floor(h.recovery.rest)+' мин</small>':h.recovery?.cooldown===7?'<small>Выздоровел</small>':'')+(h.finance?.incident?'<small>'+incidentLabel(h.finance.incident)+'</small>':'')+(h.finance?.gig?'<small>'+gigLabel(h.finance.gig)+'</small>':'')+conflictHistory(h)+occasionHistory(h)+giftHistory(h)+requestHistory(h)+(h.social?'<small>Одиночество · '+h.social.lonely+'</small>':'')+(h.visit?'<small>'+places[h.visit.id].title+' · '+h.visit.stay+' мин</small>':'')+(h.home?.spent?'<small>На дом · '+rub(h.home.spent)+'</small>':'')+(h.nutrition?'<small>'+weight(h.nutrition.grams)+' · '+h.nutrition.kcal+' ккал</small>':''),sign(h.net)+' ₽')).join('')||'<p class="muted">Первый день ещё идёт.</p>'}</div>`
 }
 function summary(){
   const h=s.history[0]
   return `<div class="pad"><h1>День ${s.day} закончился</h1>
     <p class="quote">${s.goalDay===s.day?'Первая цель достигнута!':h.mind?inMind(s.mind):'Завтра новый день.'}</p>
     ${lifeCard(s)}
+    ${timeOffNotice(s)}
+    ${hobbyNotice(s)}
+    ${excursionPanel(s)}
+    ${recoveryCard()}
     ${moveNotice(s)}
     ${socialRecap(s)}
+    ${h.social?.occasion&&!h.social.occasion.via?occasionPanel(s,true):''}
+    ${h.finance?.gig?'<p class="note">'+gigLabel(h.finance.gig)+'</p>':''}
+    ${h.finance?.incident&&!h.finance.incident.paid?'<p class="note">'+incidentLabel(h.finance.incident)+'</p>':''}
     <button class="jobHint" data-act="career">${jobEvent(s.career)||jobTitle(s.career)+' · Карьера'} ›</button>
     <button class="summaryFood" data-act="budget">Деньги и магазины <span>Выписка ›</span></button>
     <div class="box">${row('По плану',h.count+' из 11')}${h.finance?row('Заработано',rub(h.finance.pay))+row('Практика',hours(h.workday.practice))+expenseRows(h.finance):h.workday?row('Заработано',rub(h.workday.pay))+row('Еда',sign(h.net+s.rent+(h.home?.spent||0)-h.workday.pay)+' ₽')+row('Практика',hours(h.workday.practice)):row('Работа и еда',sign(h.net+s.rent+(h.home?.spent||0))+' ₽')}${!h.finance&&h.home?.spent?row('На дом','−'+rub(h.home.spent)):''}${!h.finance?row('Аренда','−'+rub(s.rent)):''}${row('Осталось за день',sign(h.net)+' ₽')}${row('Форма',s.body+' ('+sign(s.body-s.opening.body)+')')}${row('Настроение',s.mood+' ('+sign(s.mood-s.opening.mood)+')')}${row('Практика самосознания',h.changed?'+1 день':'без изменений')}</div>
@@ -390,11 +465,15 @@ function summary(){
 function explain(){
   const r=s.ranking[0]
   return `<h2>Почему так?</h2><p>Миша выбрал «${name(s.auto)}». ${r.key===s.intent?'На этот раз план совпал с его желанием.':'По плану — «'+name(s.intent)+'».'}</p>
+    ${s.trips.active?'<p class="warm">Миша охотнее едет за город с другом или после напряжённого дня. Усталость, простуда и нехватка денег снижают желание ехать. После отправления сменить занятие нельзя.</p>':''}
+    ${s.gig?'<p class="warm">Миша учитывает ставку, остаток денег, силы, стресс и простуду. Оплата придёт один раз в конце этапа, если набрать '+s.gig.minutes+' мин. Перерывы допустимы. Стаж не начисляется.</p>':''}
+    ${s.gig?.friend?'<p class="warm">Заказ по рекомендации. '+courseCredit(s.gig)+'. Если курс совпадает с карьерной целью, желание взять заказ растёт на 10.</p>':''}
+    ${s.recovery.level?'<p class="warm">Из-за простуды Миша охотнее отдыхает, ложится раньше и чаще работает с перерывами. Это учтено в строке «Состояние».</p>':''}
     ${activeRequest(s)?'<p class="warm">Чем ближе друг и больше сил, тем охотнее Миша поможет. Стресс снижает желание. Нужно посвятить просьбе хотя бы половину этапа. Отказ не портит отношения.</p>':''}
     ${s.drift?'<p class="warm">Миша отвлёкся. Было «'+name(s.drift.from)+'», стало «'+name(s.drift.to)+'». Вернуть к делу можно за 2 ✧.</p>':''}
     ${s.initiative?'<p>Миша сам захотел попробовать другое занятие. Такие идеи возникают до одного раза в день.</p>':''}
     <p class="muted">Привычки тянут к знакомому. План даёт +18, а усталость, настроение и нехватка денег меняют приоритеты. Недавнее занятие может потянуть за собой следующее. Чем чаще за день меняешь поведение Миши, тем сильнее он сопротивляется непривычным планам.</p>
-    ${s.ranking.map(a=>row(name(a.key)+`<small>Привычка ${a.habit} · план ${sign(a.plan)}<br>Состояние ${sign(a.state)} · порыв ${sign(a.impulse)}${a.social?'<br>'+(a.key==='chat'?'Одиночество':a.key==='help'?'Близость':'Договорились о встрече')+' +'+a.social:''}${a.mind?.wish?'<br>Желание +'+a.mind.wish:''}${a.mind?.memory?'<br>Воспоминание '+sign(a.mind.memory):''}${a.mind?.feeling?'<br>Эмоции '+sign(a.mind.feeling):''}${a.home?'<br>Обстановка '+sign(a.home):''}${a.physical?'<br>Самочувствие '+sign(a.physical):''}${a.chain?'<br>Цепочка +'+a.chain:''}${a.desire?'<br>Своя идея +'+a.desire:''}${a.strain?'<br>Сопротивление −'+a.strain:''}</small>`,'<b>'+a.score+'</b>')).join('')}
+    ${s.ranking.map(a=>row(name(a.key)+`<small>Привычка ${a.habit} · план ${sign(a.plan)}<br>Состояние ${sign(a.state)} · порыв ${sign(a.impulse)}${a.interest?'<br>Увлечение +'+a.interest:''}${a.occasion?'<br>Важный день у друга +'+a.occasion:''}${a.makeUp?'<br>Хочет помириться +'+a.makeUp:''}${a.social?'<br>'+(a.key==='chat'?'Одиночество':a.key==='help'?'Близость':'Договорились о встрече')+' +'+a.social:''}${a.mind?.wish?'<br>Желание +'+a.mind.wish:''}${a.mind?.memory?'<br>Воспоминание '+sign(a.mind.memory):''}${a.mind?.feeling?'<br>Эмоции '+sign(a.mind.feeling):''}${a.home?'<br>Обстановка '+sign(a.home):''}${a.physical?'<br>Самочувствие '+sign(a.physical):''}${a.chain?'<br>Цепочка +'+a.chain:''}${a.desire?'<br>Своя идея +'+a.desire:''}${a.strain?'<br>Сопротивление −'+a.strain:''}</small>`,'<b>'+a.score+'</b>')).join('')}
     <p class="note">Голод, недосып, усталость мышц, энергия, настроение и привычка влияют на качество работы, тренировки, уборки и учёбы. Вполсилы Миша заработает меньше, с отдачей получит больше, но сильнее устанет.</p>
     <p class="note">Каждые 10 баллов разницы стоят 1 ✧ с округлением вверх, минимум 1. Вернуться к решению Миши можно бесплатно. До запуска времени выбор можно поменять без потерь.</p>
     ${dish(s.i,'cook')?'<h3>Если съесть всю порцию</h3>'+['cook','order','snack'].map(k=>{
@@ -414,23 +493,32 @@ function show(html){
 function render(){
   $('#day').textContent='День '+s.day
   $('#money').textContent=rub(s.money)
-  $('main').innerHTML=[dayView,plan,profile,journal,()=>homeView(s,homeRoom),()=>careersPage(s),()=>budgetPage(s),()=>cityPage(s),()=>friendsPage(s),()=>housingPage(s,ownMode)][tab]()
-  $('nav').innerHTML=[0,1,4,2,3].map(i=>`<button data-tab="${i}" class="${(tab===9?4:tab>=5?2:tab)===i?'on':''}">${icon(tabs[i][0])}${tabs[i][1]}</button>`).join('')
+  $('main').innerHTML=[dayView,plan,profile,journal,()=>homeView(s,homeRoom),()=>careersPage(s),()=>budgetPage(s),()=>cityPage(s),()=>friendsPage(s),()=>housingPage(s,ownMode),()=>excursionPage(s,selectedTripDay),()=>hobbiesPage(s,selectedHobby),()=>referralsPage(s)][tab]()
+  $('nav').innerHTML=[0,1,4,2,3].map(i=>`<button data-tab="${i}" class="${(tab===10?1:tab===9?4:tab>=5?2:tab)===i?'on':''}">${icon(tabs[i][0])}${tabs[i][1]}</button>`).join('')
   clock()
 }
 function advance(ms){
-  const progress=activeRequest(s)&&helpProgress(s)
+  const progress=s.gig?gigStatus(s):activeRequest(s)&&helpProgress(s)
+  const canChat=()=>[2,6,9].includes(s.i)&&s.social.occasion&&!s.social.occasion.via&&(s.parts.chat||0)+span(s)-s.elapsed>=span(s)/2
+  const chat=canChat()
   const trip=s.city.trip
+  const departure=s.trips.active&&!s.elapsed
   const old=s.i
   const drift=s.drift
   stopped=tick(s,ms,s.pauseMode)||''
   if(s.done||stopped) playing=false
-  if(trip!==s.city.trip || old!==s.i || s.done || drift!==s.drift || stopped) {render();scrollTo(0,0);save()}
-  else if(progress&&progress!==helpProgress(s)){render();save()}
+  if(departure || trip!==s.city.trip || old!==s.i || s.done || drift!==s.drift || stopped) {render();scrollTo(0,0);save()}
+  else if(chat!==canChat()){render();save()}
+  else if(progress&&progress!==(s.gig?gigStatus(s):helpProgress(s))){render();save()}
   else clock()
 }
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.matches('[data-mishappause]'))s.market.pauseMishaps=el.checked
+  if(el.matches('[data-occasionpause]'))s.social.pauseOccasion=el.checked
+  if(el.matches('[data-giftpause]'))s.social.pauseGift=el.checked
+  if(el.matches('[data-apologypause]'))s.social.pauseApology=el.checked
+  if(el.matches('[data-gigpause]'))s.pauseGigs=el.checked
   if(el.matches('[data-requestpause]'))s.social.pauseRequests=el.checked
   if(el.matches('[data-socialpause]'))s.social.pause=el.checked
   if(el.matches('[data-citypause]'))s.city.pause=el.checked
@@ -443,7 +531,21 @@ document.addEventListener('change',e=>{
   if(el.matches('[data-pausetreat]'))s.market.pause=el.checked
   if(el.matches('[data-limit]'))setLimit(s.market,Number(el.value))
   if(el.matches('[data-pause]')) {s.pauseMode=el.value;stopped='';$('.alert')?.remove()}
-  if(el.matches('[data-slot]')){schedule(s,Number(el.dataset.slot),el.value);if(el.dataset.slot==='8')render()}
+  if(el.matches('[data-tripday]')){selectedTripDay=Number(el.value);render()}
+  if(el.matches('[data-trippause]'))s.trips.pause=el.checked
+  if(el.matches('[data-week]')){s.timeOff.fiveDays=el.value==='five';syncExcursion(s);render()}
+  if(el.matches('[data-leave]')){bookLeave(s,Number(el.value));syncExcursion(s);render()}
+  if(el.matches('[data-free]')){
+    const i=Number(el.dataset.free)
+    if(planFreeBlock(s,i,el.value)&&upcomingDays(s,1)[0].off)$('#slot'+i).value=el.value
+  }
+  if(el.matches('[data-slot]')){
+    const i=Number(el.dataset.slot)
+    if(dayBlock(i)&&upcomingDays(s,1)[0].off){
+      if(planFreeBlock(s,i,el.value))$('[data-free="'+i+'"]').value=el.value
+    }else schedule(s,i,el.value)
+    if(i===8)render()
+  }
   if(el.matches('[data-boundary]')) {
     moveBoundary(s,Number(el.dataset.boundary),Number(el.value))
     render()
@@ -457,6 +559,10 @@ document.addEventListener('click',e=>{
   const d=b.dataset
   if(b.id==='close') return $('dialog').close()
   if(d.tab!==undefined) {tab=Number(d.tab);playing=false;scrollTo(0,0)}
+  if(tab===11&&Object.hasOwn(interests,d.hobby))selectedHobby=d.hobby
+  if(tab===11&&d.focus!==undefined)pickHobby(s,d.focus||null)
+  if(tab===10&&d.companion!==undefined)inviteCompanion(s,d.companion||null)
+  if(tab===10&&d.excursion&&scheduleExcursion(s,d.excursion,Number(d.day)))scrollTo(0,0)
   if(tab===9&&d.tenure!==undefined)ownMode=d.tenure==='1'
   if(tab===9&&d.listing){
     pendingMove=moveQuote(s,d.listing,ownMode)
@@ -483,7 +589,7 @@ document.addEventListener('click',e=>{
     $('#close').textContent='Отмена'
     return
   }
-  if(d.track && tab===5){
+  if(d.track && (tab===5||tab===12)&&Object.hasOwn(professions,d.track)){
     show(vacancy(s.career,d.track))
     $('#close').textContent='Отмена'
     return
@@ -497,6 +603,20 @@ document.addEventListener('click',e=>{
   }
   if(d.key&&intervene(s,d.key)) {tab=0;stopped='';scrollTo(0,0)}
   switch(d.act){
+    case 'referrals':
+      referralBack=tab
+      tab=12;playing=false;scrollTo(0,0);break
+    case 'leaveReferrals': tab=referralBack;scrollTo(0,0);break
+    case 'hobbies':
+      hobbyBack=tab
+      selectedHobby=d.interest||s.hobbies.next||s.hobbies.focus||'book'
+      tab=11;playing=false;scrollTo(0,0);break
+    case 'leaveHobbies': tab=hobbyBack;scrollTo(0,0);break
+    case 'trips':
+      if(tab!==10)tripBack=tab
+      selectedTripDay=null;tab=10;playing=false;scrollTo(0,0);break
+    case 'leaveTrips': tab=tripBack;scrollTo(0,0);break
+    case 'cancelTrip': s.trips.booking=null;break
     case 'life': show(lifeSheet(s));return
     case 'housing':
       if(tab!==9){housingBack=tab;ownMode=false}
@@ -525,6 +645,12 @@ document.addEventListener('click',e=>{
       if(!buyBasket(s,pendingBasket))return
       pendingBasket=null
       $('dialog').close()
+      break
+    case 'mishap':
+      if(toggleMishap(s)&&stopped==='Непредвиденные расходы')stopped=''
+      break
+    case 'gift':
+      if(toggleGift(s)&&stopped==='Подарок к встрече')stopped=''
       break
     case 'treat':
       if(toggleTreat(s)&&stopped==='Миша собирается потратиться')stopped=''
@@ -568,6 +694,7 @@ document.addEventListener('click',e=>{
   }
   save()
   render()
+  if(d.memories!==undefined)$('#memories')?.scrollIntoView()
 })
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){playing=false;resume=false;save();render()}

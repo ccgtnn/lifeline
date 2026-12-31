@@ -1,5 +1,5 @@
 import {stamp} from './schedule.js'
-import {baskets,basketOffer,weeklyLimits,todaysTreat,treatChoice,statement,bills,reserved} from './economy.js'
+import {mishapChoice,baskets,basketOffer,weeklyLimits,todaysTreat,treatChoice,statement,bills,reserved} from './economy.js'
 
 const priceText=n=>n.toLocaleString('ru-RU')+' ₽'
 const signedCash=n=>(n>0?'+':'')+priceText(n)
@@ -34,7 +34,7 @@ export function marketReceipts(s){
   return s.market.receipts.map(r=>entry((r.automatic?'Автозакупка':'Продукты')+' · '+baskets[r.id].portions+' порц.','−'+priceText(r.price))).join('')
 }
 export function expenseRows(f){
-  return (f.sale?entry('Продажа квартиры',signedCash(f.sale)):'')+[['Еда без запаса',f.food],['Продукты в запас',f.baskets],['Досуг',f.fun],['Проезд',f.travel],['Дом и ремонт',f.home],['Переезд',f.move],['Покупка квартиры',f.purchase],[f.owned?'Содержание жилья':'Аренда',f.rent],['Связь и интернет',f.phone]]
+  return (f.allowance?entry('Из заработка · оплачиваемый отдых',priceText(f.allowance)):'')+(f.gig?.paid?entry(f.gig.friend?'Из заработка · заказ от друга':'Из заработка · разовый заказ',priceText(f.gig.paid)):'')+(f.sale?entry('Продажа квартиры',signedCash(f.sale)):'')+[['Еда без запаса',f.food],['Продукты в запас',f.baskets],['Досуг',f.fun],['Подарки друзьям',f.gifts],[f.incident?.title,f.incident?.paid],['Поездка за город',f.excursion],['Проезд',f.travel],['Дом и ремонт',f.home],['Переезд',f.move],['Покупка квартиры',f.purchase],[f.owned?'Содержание жилья':'Аренда',f.rent],['Связь и интернет',f.phone]]
     .filter(([,n])=>n).map(([title,n])=>entry(title,'−'+priceText(n))).join('')
 }
 function moneyHistory(s){
@@ -92,6 +92,31 @@ export function budgetPage(s){
       <small>${s.done?'Счета оплачены':('Вечером −'+priceText(reserved(s))+(s.housing.owned?' · содержание':' · аренда')+(bills(s.day)?' и связь':'')+'<br>После счетов останется <b class="'+(s.money<reserved(s)?'warm':'')+'">'+priceText(s.money-reserved(s))+'</b>')}</small>
       ${next!==s.day?'<small>День '+next+' · связь и интернет 350 ₽</small>':''}
     </section>
+    ${mishapPanel(s)}
+    ${f.incident?'<p class="note">'+incidentLabel(f.incident)+'</p>':''}
+    ${mishapPause(s)}
     ${foodShop(s)}${leisure(s)}${moneyHistory(s)}
   </div>`
+}
+
+export function mishapPause(s){
+  return `<label class="moneyToggle"><input type="checkbox" data-mishappause ${s.market.pauseMishaps?'checked':''}>Пауза при неожиданных расходах</label>`
+}
+export function incidentLabel(d){
+  return d.title+' · '+d.action+' · '+(d.paid?'−'+priceText(d.paid):'энергия −'+d.energy)
+}
+export function mishapPanel(s){
+  const d=mishapChoice(s)
+  if(!d)return ''
+  const paid=d.buyLabel+' · '+priceText(d.price)
+  const free=d.fallback+' · −'+d.energy+' энергии'
+  const reason=d.blocked?'Не хватит после оплаты счетов':d.changed?'Твоё решение':d.reason
+  return `<section class="surprise">
+    <small>${d.changed||d.blocked?'': 'Выбор Миши · '}${reason}</small>
+    <b>${d.title}</b>
+    <div>${d.buy?paid:free}</div>
+    <button class="decide" data-act="mishap" ${!d.changed&&(d.blocked||!s.will)?'disabled':''}>
+      ${d.changed?'Отменить · вернуть 1 ✧':(d.buy?free:paid)+' · 1 ✧'}</button>
+    <small>${d.blocked&&d.changed?'После этапа вернётся 1 ✧':!d.changed&&!s.will?'Не хватает ✧':'Итог в '+stamp(s.times[3])+' · учтено в прогнозе'}</small>
+  </section>`
 }
