@@ -75,7 +75,8 @@ export function morningRequest(s){
   // Invitations are on odd days. Rotate through people already met, starting
   // with Alex on day two. Opening a screen never draws from the behaviour RNG.
   if(s.day%6!==2)return
-  const ids=Object.keys(a.friends)
+  const ids=Object.keys(a.friends).filter(id=>!a.friends[id].missedDay)
+  if(!ids.length)return
   const id=ids[((s.day-2)/6)%ids.length]
   const story=((a.friends[id].lastRequest??-1)+1)%requests[id].length
   a.request={id,story}

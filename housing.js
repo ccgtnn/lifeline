@@ -84,6 +84,6 @@ export function moveMorning(s){
 export function dailyMargin(s,daily){
   const days=s.history.filter(d=>d.finance).slice(0,7)
   if(!days.length)return null
-  const sum=days.reduce((n,{finance:f})=>n+f.pay-f.food-f.fun-f.baskets-f.travel,0)
+  const sum=days.reduce((n,{finance:f})=>n+f.pay-f.food-f.fun-f.baskets-f.travel-(f.incident?.paid||0),0)
   return {count:days.length,amount:Math.round(sum/days.length-daily-50)}
 }
