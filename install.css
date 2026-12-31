@@ -1,0 +1,3 @@
+#shell{padding-top:env(safe-area-inset-top,0px)}
+#install{font:inherit;letter-spacing:inherit;line-height:1.15;text-align:left}
+#install small{display:block;margin-top:2px;font-size:11px;letter-spacing:0;font-weight:600;color:var(--a);white-space:nowrap}

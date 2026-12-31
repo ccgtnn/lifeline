@@ -27,12 +27,10 @@ jobs:
       - name: Prepare public files
         run: |
           version=$(node -p "require('./package.json').version")
-          mkdir site
-          cp "dist/Lifeline-v$version.html" site/index.html
-          printf 'v%s\n%s\n' "$version" "$GITHUB_SHA" > site/revision.txt
+          printf 'v%s\n%s\n' "$version" "$GITHUB_SHA" > dist/site/revision.txt
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: site
+          path: dist/site
 
   deploy:
     needs: build
