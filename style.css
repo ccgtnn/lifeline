@@ -295,3 +295,14 @@ dialog:has([data-act=confirmBasket]) #close{background:var(--panel);color:var(--
 .lifeChart div{flex:1;min-width:0;overflow-wrap:anywhere}
 .lifeChart i{margin:5px auto;width:65%}
 .lifeSheet summary{cursor:pointer;padding:10px 0;color:var(--a)}
+.requestCard{padding:11px 13px 9px;margin:5px 0 12px;border-radius:15px;background:linear-gradient(115deg,#253647,#1a2c34);border:1px solid #42596a;font-size:14px}
+.requestCard .portrait{width:40px;height:40px}
+.requestCard .resident{align-items:start;gap:10px}
+.requestCard .resident small{color:#dedfe9;font-size:13px}
+.requestCard .moneyToggle{margin-top:5px;font-size:13px}
+.requestChoice{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;border-top:1px solid #435461;padding-top:8px}
+.requestChoice b{color:var(--a)}
+.requestChoice .decide{flex-shrink:0;max-width:48%;background:#294351;border-color:#507284;color:#b5e1ff}
+.requestChoice small,.requestCard>small{display:block;font-size:12px}
+.requestCard>small{margin-top:7px;color:#c0d5e8}
+@media(max-width:360px){.requestCard{padding:9px}.requestChoice .decide{max-width:50%}.requestCard .resident small{font-size:12px}}

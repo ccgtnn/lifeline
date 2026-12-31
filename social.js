@@ -1,4 +1,5 @@
 import {cityDay,routeFor} from './city.js'
+import {activeRequest,helpReward,requestStory} from './requests.js'
 
 // A personal weekly routine and the shared city calendar determine who is around.
 export const people={
@@ -36,7 +37,7 @@ export const people={
 }
 const socialClamp=n=>Math.max(0,Math.min(100,n))
 const bond=(points,day)=>({points,last:day,calls:0,meetings:0,line:'',trusted:false})
-export const newSocial=()=>({friends:{alex:bond(48,0)},lonely:28,invite:null,preferred:null,caller:null,pause:false,notes:[]})
+export const newSocial=()=>({friends:{alex:bond(48,0)},lonely:28,invite:null,preferred:null,caller:null,pause:false,request:null,pauseRequests:false,notes:[]})
 export const bondName=n=>n>=75?'Близкая дружба':n>=35?'Дружба':'Знакомство'
 export function isOut(id,day){
   const p=people[id]
@@ -99,8 +100,11 @@ export function answerInvite(s,answer){
 function rememberContact(s,id,kind,points,line){
   const a=s.social,f=a.friends[id],old=f.points
   f.points=Math.max(1,socialClamp(old+points))
-  if(f.points>=75&&!f.trusted){f.trusted=true;line=people[id].close}
-  if(kind!=='missed')f.last=s.day
+  if(f.points>=75&&!f.trusted){
+    f.trusted=true
+    line=(kind==='help'?line+'. ':'')+people[id].close
+  }
+  if(kind!=='missed'&&kind!=='decline')f.last=s.day
   f.line=line
   const n={day:s.day,id,kind,line,gain:f.points-old}
   a.notes=[n,...a.notes].slice(0,12)
@@ -136,11 +140,24 @@ export function socialStage(s,key,sustained,visit){
     if(!repeat)a.lonely=socialClamp(a.lonely-(live?14:6))
     if(a.preferred===who)a.preferred=null
   }
+  const request=activeRequest(s)
+  if(request){
+    const {id,story}=request
+    const helped=key==='help'&&sustained
+    const line=requestStory(request).title+' · '+(helped?'Миша помог':s.parts.help?'Миша не успел закончить':'Миша отказался')
+    const {gain,relief}=helpReward(s)
+    const n=rememberContact(s,id,helped?'help':'decline',helped?gain:0,line)
+    n.story=story
+    a.friends[id].lastRequest=story
+    if(helped)a.lonely-=relief
+    notes.push(n)
+    a.request=null
+  }
   return notes
 }
 export function socialNight(s){
   const a=s.social,notes=a.notes.filter(n=>n.day===s.day)
-  if(!notes.some(n=>n.kind!=='missed'))a.lonely=socialClamp(a.lonely+9)
+  if(!notes.some(n=>n.kind!=='missed'&&n.kind!=='decline'))a.lonely=socialClamp(a.lonely+9)
   const support=notes.some(n=>['call','meet'].includes(n.kind)&&a.friends[n.id].points>=75)
   const stress=a.lonely>=80?7:a.lonely>=60?3:support?-Math.min(4,s.mind.stress):0
   s.mind.stress=socialClamp(s.mind.stress+stress)

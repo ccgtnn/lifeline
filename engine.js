@@ -1,4 +1,5 @@
 import {recordLife} from './life.js'
+import {morningRequest,activeRequest,helpProgress} from './requests.js'
 import {newHousing,moveMorning,fxHome} from './housing.js'
 import {newSocial,considerInvite,socialMorning,socialStage,socialNight,nextCaller} from './social.js'
 import {newCity,routeFor,eveningStart,canLeave,depart,outing,finishVisit,remainingEvening} from './city.js'
@@ -11,6 +12,7 @@ import {baseline,span,minutesIn} from './schedule.js'
 import {choose,quality,loseFocus,pauseReason} from './behavior.js'
 export {duration} from './schedule.js'
 export const activities = {
+  help: ['Помочь другу','Посмотрю внимательно, пока есть время.',-8,6,0,3,35],
   walk: ['Выйти в город','Надо хоть немного сменить обстановку.',0,0,0,0,30],
   skip: ['Пропустить еду', 'Уже столько времени? Поем потом…', -12, -4, 0, 2, 12],
   tidy: ['Навести порядок', 'Открою окно и наконец разберу стол.', -5, 7, 0, 3, 22],
@@ -74,6 +76,7 @@ function startDay(s) {
   moveMorning(s)
   openMarket(s)
   socialMorning(s)
+  morningRequest(s)
   begin(s)
 }
 function begin(s) {
@@ -88,7 +91,8 @@ function begin(s) {
   considerInvite(s)
   s.social.caller=nextCaller(s)
   eveningStart(s)
-  choose(s,slots[s.i][2])
+  const keys=slots[s.i][2]
+  choose(s,activeRequest(s)?[...keys,'help']:keys)
   planTreat(s)
 }
 export function cost(s,key) {
@@ -99,7 +103,11 @@ export function cost(s,key) {
   return Math.max(1,Math.ceil((s.ranking[0].score-alt.score)/10))
 }
 export function intervene(s,key) {
-  if(s.done || !slots[s.i][2].includes(key) || (key==='walk'&&(!canLeave(s)||!s.ranking.some(a=>a.key==='walk')))) return false
+  if(s.done)return false
+  if(key==='help'){
+    if(!activeRequest(s)||helpProgress(s)==='late')return false
+  }else if(!slots[s.i][2].includes(key))return false
+  if(key==='walk'&&(!canLeave(s)||!s.ranking.some(a=>a.key==='walk')))return false
   const price=cost(s,key)
   if(key===s.current) return true
   if(price>s.will+s.pending) return false
@@ -158,6 +166,7 @@ export function tick(s,ms,mode="") {
         if(!s.mind.satisfied)return 'Время для желания'
       }
       if(!s.elapsed&&s.market.pause&&treatChoice(s)?.buy)return 'Миша собирается потратиться'
+      if(!s.elapsed&&s.social.pauseRequests&&activeRequest(s))return 'Просьба о помощи'
       if(!s.elapsed&&s.i===8&&s.social.invite?.status==='accepted'&&s.social.pause)return 'Встреча с другом'
       if(!s.elapsed&&s.i===8&&s.city.pause&&s.city.route&&!s.city.route.reason)return 'Вечер в городе'
       const reason=pauseReason(s,mode)
@@ -184,7 +193,7 @@ export function previewAction(s,k){
 }
 function finish(s) {
   const duration=span(s)
-  const bonus=k=>!s.mind.satisfied && k===s.mind.wish?1:0
+  const bonus=k=>k==='help'?2:!s.mind.satisfied && k===s.mind.wish?1:0
   const chunks=Object.entries(s.parts).sort((a,b)=>b[1]-a[1]||bonus(b[0])-bonus(a[0]))
   const key=chunks[0][0]
   const delta={money:0,mood:0,energy:0}
@@ -300,6 +309,9 @@ export function upgradeSave(saved){
     s.social.caller=nextCaller(s)
     if(!s.done&&s.i<8)socialMorning(s)
   }
+  s.habits.help??=activities.help[6]
+  s.social.request??=null
+  s.social.pauseRequests??=false
   if(!s.city){
     s.city=newCity()
     s.habits.walk=activities.walk[6]

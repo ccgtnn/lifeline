@@ -1,3 +1,4 @@
+import {isRequest} from './requests.js'
 import {dailyCost} from './housing.js'
 import {socialMorning,nextCaller} from './social.js'
 import {openMarket} from './economy.js'
@@ -18,7 +19,7 @@ export function simulate({seed=2,days=30,plan,times,home,career,market,city,soci
   if(social){
     s.social.lonely=social.lonely
     s.social.friends=structuredClone(social.friends)
-    for(const f of Object.values(s.social.friends))f.last=1
+    for(const f of Object.values(s.social.friends)){f.last=1;delete f.lastRequest}
     socialMorning(s)
     s.social.caller=nextCaller(s)
   }
@@ -43,7 +44,7 @@ export function simulate({seed=2,days=30,plan,times,home,career,market,city,soci
     s.home.cleanAt=null
     s.place=homeSnapshot(s.home)
   }
-  let happiness=0,meetings=0,calls=0,loneliness=0,visits=0,travel=0,pay=0,promotions=0,food=0,fun=0,expenses=0
+  let requests=0,helped=0,happiness=0,meetings=0,calls=0,loneliness=0,visits=0,travel=0,pay=0,promotions=0,food=0,fun=0,expenses=0
   let clean=0,chores=0
   let stress=0,pleasure=0,wishesMet=0,minutes=0,missed=0,debtDays=0,trained=0,interruptions=0,matched=0,spent=0,initiatives=0
   for(let i=0;i<days;i++){
@@ -54,6 +55,9 @@ export function simulate({seed=2,days=30,plan,times,home,career,market,city,soci
     }
     const h=s.history[0]
     happiness+=h.life.score
+    const request=h.social.notes.find(isRequest)
+    if(request)requests++
+    if(request?.kind==='help')helped++
     meetings+=h.social.notes.filter(n=>n.kind==='new'||n.kind==='meet').length
     calls+=h.social.notes.filter(n=>n.kind==='call').length
     loneliness+=h.social.lonely
@@ -79,5 +83,5 @@ export function simulate({seed=2,days=30,plan,times,home,career,market,city,soci
     initiatives+=s.log.filter(r=>r.reason==='initiative').length
     spent+=s.opening.will-s.will
   }
-  return {happiness:Math.round(happiness/days),housingCost:s.rent*days,meetings,calls,lonely:Math.round(loneliness/days),visits,travel,food,fun,expenses,pay,promotions,job:s.career.job,rank:s.career.rank,clean:Math.round(clean/days),chores,stress:Math.round(stress/days),pleasure:Math.round(pleasure/days),wishesMet,burnout:s.mind.burnout,sleep:Math.round(minutes/days),missed,debtDays,weight:s.vitals.grams,trained,interruptions,matched,spent,initiatives,net:s.money-15000,body:s.body,skill:s.skill}
+  return {requests,helped,happiness:Math.round(happiness/days),housingCost:s.rent*days,meetings,calls,lonely:Math.round(loneliness/days),visits,travel,food,fun,expenses,pay,promotions,job:s.career.job,rank:s.career.rank,clean:Math.round(clean/days),chores,stress:Math.round(stress/days),pleasure:Math.round(pleasure/days),wishesMet,burnout:s.mind.burnout,sleep:Math.round(minutes/days),missed,debtDays,weight:s.vitals.grams,trained,interruptions,matched,spent,initiatives,net:s.money-15000,body:s.body,skill:s.skill}
 }

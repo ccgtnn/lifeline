@@ -1,8 +1,10 @@
+import {activeRequest,helpProgress,helpReward,isRequest,requestReply,requestSlot,requestStory} from './requests.js'
+import {activities,cost} from './engine.js'
 import {people,personAt,isOut,available,inviteBlock,bondName} from './social.js'
 import {places,routeFor} from './city.js'
 import {stamp} from './schedule.js'
 
-const kinds={new:'Знакомство',meet:'Встреча',call:'Звонок',text:'Переписка',missed:'Не пришёл'}
+const kinds={new:'Знакомство',meet:'Встреча',call:'Звонок',text:'Переписка',missed:'Не пришёл',help:'Помощь',decline:'Отказ'}
 function portrait(id){
   return `<span aria-hidden="true" class="portrait" style="--face:${people[id].pos}"></span>`
 }
@@ -17,7 +19,8 @@ export function localPerson(s,id,day){
 }
 export function socialLink(s){
   const a=s.social,v=a.invite
-  const contact=s.log.at(-1)?.contacts?.[0]
+  const notes=s.log.at(-1)?.contacts
+  const contact=notes?.find(isRequest)||notes?.[0]
   const pending=v&&s.i<=8&&(v.status==='accepted'||(s.i<8&&v.status==='open'))
   const caller=!s.done&&s.current==='chat'&&!['meet','new','missed'].includes(contact?.kind)?a.caller:null
   const who=caller||(pending?v.id:contact?.id)
@@ -31,9 +34,49 @@ export function socialLink(s){
 export function socialRecap(s){
   const a=s.social,h=s.history[0]?.social
   if(!h)return ''
-  const n=h.notes.find(n=>n.kind==='new'||n.kind==='meet'||n.kind==='missed')||h.notes[0]
+  const n=h.notes.find(isRequest)||h.notes.find(n=>n.kind==='new'||n.kind==='meet'||n.kind==='missed')||h.notes[0]
   return `<button class="friendLink recap" data-act="friends">${n?portrait(n.id):''}<span><b>${n?contactLabel(n):'День без общения'}</b>
     ${n?'<small>'+n.line+'</small>':''}<small>Одиночество · ${a.lonely}/100${h.stress?' · стресс '+(h.stress>0?'+':'')+h.stress:''}</small></span><strong>›</strong></button>`
+}
+export function requestPause(s){
+  return `<label class="moneyToggle"><input type="checkbox" data-requestpause ${s.social.pauseRequests?'checked':''}>Пауза перед просьбой о помощи</label>`
+}
+export function requestNotice(s){
+  const r=s.social.request
+  if(r&&s.i<requestSlot)return `<section class="requestCard">
+    <div class="resident">${portrait(r.id)}<span>${people[r.id].name} просит помочь<small>${requestStory(r).title} · сегодня в ${stamp(s.times[requestSlot])}</small></span></div>
+    ${requestPause(s)}</section>`
+  const note=s.history.find(h=>h.day===s.day-1)?.social?.notes.find(isRequest)
+  if(!note)return ''
+  return `<button class="friendLink recap" data-act="friends">${portrait(note.id)}
+    <span><b>${people[note.id].name} · ${requestStory(note).title}</b><small>«${requestReply(note)}»</small></span><strong>›</strong></button>`
+}
+export function requestPanel(s){
+  const r=activeRequest(s)
+  if(!r)return ''
+  const story=requestStory(r)
+  const progress=helpProgress(s)
+  const helping=s.current==='help'
+  const other=s.drift?.to??s.ranking.find(a=>a.key!=='help').key
+  const target=helping?other:'help'
+  const price=cost(s,target)
+  const lack=price>s.will+s.pending
+  const fee=price?price+' ✧':s.pending?'вернуть '+s.pending+' ✧':'бесплатно'
+  const {gain,relief}=helpReward(s)
+  const result=[gain?'близость +'+gain:'',relief?'одиночество −'+relief:''].filter(Boolean).join(' · ')
+  const energy=String(activities.help[2]).replace('-','−')
+  return `<section class="requestCard" data-progress="${progress}">
+    <div class="resident">${portrait(r.id)}<span>${people[r.id].name} · ${story.title}<small>«${story.ask}»</small></span></div>
+    ${progress==='open'?`<div class="requestChoice">
+      <span><b>${helping?'Миша поможет':'Миша откажется'}</b><small>${helping?'При отказе · '+activities[other][0]:'Помощь · '+energy+' энергии'}</small></span>
+      <button class="decide" data-key="${target}" ${lack?'disabled':''}>${helping?'Отказаться':'Помочь'} · ${fee}</button>
+    </div><small>${lack?'Не хватает ✧. ':''}За полэтапа${result?' · '+result:' · друг будет благодарен'}</small>`:
+    `<small>${progress==='complete'?'Миша уже помог. Можно сменить занятие.':'Миша уже не успеет помочь.'}</small>`}
+  </section>`
+}
+export function requestHistory(h){
+  const n=h.social?.notes.find(isRequest)
+  return n?'<small>'+people[n.id].name+' · '+n.line+'</small>':''
 }
 function invitation(s){
   const inv=s.social.invite
@@ -91,13 +134,15 @@ export function friendsPage(s){
     <div class="track lonely"><i style="width:${a.lonely}%"></i></div>
     ${a.lonely>=50?'<p class="warm">Мише не хватает общения. Он чаще тянется к телефону.</p>':''}
     ${invitation(s)}
+    ${activeRequest(s)?requestPanel(s):s.social.request?requestNotice(s):''}
     <h3>Знакомые и друзья</h3>
     <p class="note">${a.preferred?'Следующий собеседник · '+people[a.preferred].name+'.':'Миша сам решает, с кем поговорить.'} Выбери звонок или сообщение в свободное время. Если друг занят, Миша напишет. Начатый разговор не меняется.</p>
     ${Object.keys(a.friends).map(id=>friendCard(s,id)).join('')}
     ${unknown.length?'<h3>Кого встретить в городе</h3>'+unknown.map(id=>discover(s,id)).join(''):''}
     <details><summary>Как крепнет дружба?</summary>
     <p class="note">Для звонка или переписки нужно хотя бы полэтапа основного занятия. Близость растёт за первый разговор с каждым человеком за день и за встречи. С 35 начинается дружба, с 75 — близкая дружба. После четырёх дней тишины близость снижается.</p>
+    <p class="note">Если уделить просьбе хотя бы половину этапа, близость вырастет на 8, а одиночество снизится на 10. За отказ штрафа нет. Наутро придёт ответ.</p>
     <p class="note">За пропущенную встречу −5 к близости. Отмена заранее бесплатна. Если весь день провести без общения, одиночество вырастет на 9. От 60 оно усиливает стресс. Разговор с близким другом помогает снять напряжение.</p></details>
-    ${a.notes.length?'<h3>Недавние события</h3>'+a.notes.map(n=>'<div class="newFriend"><b>День '+n.day+' · '+contactLabel(n)+'</b><small>'+n.line+'</small></div>').join(''):''}
+    ${a.notes.length?'<h3>Недавние события</h3>'+a.notes.map(n=>'<div class="newFriend"><b>День '+n.day+' · '+contactLabel(n)+'</b><small>'+n.line+'</small>'+(isRequest(n)&&n.day<s.day?'<small class="warm">Наутро · «'+requestReply(n)+'»</small>':'')+'</div>').join(''):''}
   </div>`
 }

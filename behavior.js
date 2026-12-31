@@ -47,8 +47,12 @@ export function choose(s,keys) {
     const home=homeBias(s.place,key)
     const physical=bodyBias(s.vitals,key)
     // Reuse the evening seed so adding a destination does not reroll other actions.
-    const impulse=key==='walk'?(s.seed>>>8)%31-15:roll(s,31)-15
+    const impulse=key==='walk'||key==='help'?(s.seed>>>8)%31-15:roll(s,31)-15
     let social=key==='chat'&&s.social.lonely>=50?Math.round(s.social.lonely/4):0
+    if(key==='help'){
+      social=Math.round(s.social.friends[s.social.request.id].points/2)
+      state+=Math.round((s.energy-50)/2-s.mind.stress/5)
+    }
     if(key==='walk'){
       if(s.social.invite?.status==='accepted'&&people[s.social.invite.id].place===s.city.route.id)social=48
       if(s.day%7===6||s.day%7===0)state+=22
